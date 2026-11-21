@@ -68,8 +68,8 @@ input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--ink);border:3px solid #161a17}
 input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid #161a17}
 .more{border:0;background:none;color:var(--mute);font-size:13px;min-height:32px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
-.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
-.tabs button{border:0;background:none;min-height:48px;border-radius:12px;color:var(--mute);font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.tabs button{border:0;background:none;min-height:48px;border-radius:12px;color:var(--mute);font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .tabs button svg{width:22px;height:22px}
 .tabs button[aria-pressed=true]{color:var(--ink);background:var(--chrome2)}
 .tabs .n{color:var(--flag)}
@@ -118,6 +118,10 @@ textarea{width:100%;min-height:84px;border-radius:12px;border:1px solid var(--li
 .warn{background:#2f2414;border:1px solid #6b4a17;border-radius:12px;padding:10px 12px;color:#ffe3b0;font-size:14px;margin:12px 0}
 .known{display:grid;gap:6px;margin-top:8px}
 .known a{color:var(--focus);font-size:14px}
+.dicon{width:18px;height:18px;background:#ffd34d;border:2px solid #161a17;transform:rotate(45deg);border-radius:3px;box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.dicon.away{background:#c9b27a}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px;background:var(--chrome3);color:var(--ink)}
+.tag.gold{background:#ffd34d;color:#161a17}
 .toast{position:fixed;z-index:1200;left:50%;top:calc(110px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:#161a17;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .25s;white-space:nowrap}
 .toast.on{opacity:1}
 .ksite{background:#fff;border:2px solid #161a17;border-radius:50%}
@@ -163,6 +167,7 @@ textarea{width:100%;min-height:84px;border-radius:12px;border:1px solid var(--li
   <div id="scanCtl" hidden></div>
   <nav class="tabs" aria-label="Sections">
     <button data-panel="explore" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Explore</button>
+    <button data-panel="sites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 20 12 12 21 4 12z"/><path d="M12 8v8M8 12h8"/></svg>Sites</button>
     <button data-panel="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Scan</button>
     <button data-panel="finds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 21V3M6 4h12l-2.5 4.5L18 13H6"/></svg><span>Finds <span class="n" id="nFinds"></span></span></button>
     <button data-panel="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6c3-1.5 6-1.5 9 0v14c-3-1.5-6-1.5-9 0zM12 6c3-1.5 6-1.5 9 0v14c-3-1.5-6-1.5-9 0z"/></svg>Learn</button>
@@ -260,7 +265,7 @@ function pixels(im){const cv=document.createElement('canvas');cv.width=im.width;
 /* ---------- the archaeology renderer ---------- */
 function paint(cv,raw){const {d,W,H,B,b}=raw;const w=W-2*B,h=H-2*B;const g=cv.getContext('2d');const out=g.createImageData(w,h);const o=out.data;
  const lat=y2lat((b.y0+b.y1)/2);
- const ex=+P.ex,mode=P.mode;const at=(x,y)=>{x=x<0?0:x>=W?W-1:x;y=y<0?0:y>=H?H-1:y;return d[y*W+x]};
+ const ex=+P.ex*Math.max(1,Math.sqrt(b.mpp*Math.cos(lat*Math.PI/180)/5));let mode=P.mode;if(mode==='relief'&&P.rad/(b.mpp*Math.cos(lat*Math.PI/180))<1.5)mode='multi';const at=(x,y)=>{x=x<0?0:x>=W?W-1:x;y=y<0?0:y>=H?H-1:y;return d[y*W+x]};
  const rad=Math.max(1,Math.round(P.rad/ (b.mpp*Math.cos(lat*Math.PI/180))));
  let I=null,Nn=null;if(mode==='relief'){I=new Float64Array((W+1)*(H+1));Nn=new Uint32Array((W+1)*(H+1));for(let y=0;y<H;y++){let s=0,n=0;for(let x=0;x<W;x++){const v=d[y*W+x];if(v===v){s+=v;n++}const k=(y+1)*(W+1)+x+1;I[k]=I[k-W-1]+s;Nn[k]=Nn[k-W-1]+n}}}
  const dd=b.mpp*Math.cos(lat*Math.PI/180);
@@ -301,7 +306,8 @@ function makeLayer(s){if(s.kind==='raw')return new RawLayer({src:s,tileSize:s.ts
  l.on('tileloadstart',()=>busy(1)).on('tileload tileerror',()=>busy(-1));return l}
 function activeIds(){const z=map.getZoom(),bd=map.getBounds(),w=bd.getWest(),e=bd.getEast(),so=bd.getSouth(),n=bd.getNorth();return SRC.filter(s=>z>=s.min&&inBoxes(s,w,so,e,n)).map(s=>s.id)}
 function updateLayers(){const want=new Set(activeIds());for(const s of SRC){const on=!!layers[s.id];if(want.has(s.id)&&!on){layers[s.id]=makeLayer(s);layers[s.id].addTo(map)}else if(!want.has(s.id)&&on){map.removeLayer(layers[s.id]);delete layers[s.id];pending=0}}badge()}
-function here(){const c=map.getCenter();return SRC.filter(s=>s.id!=='world'&&layers[s.id]&&s.boxes.some(([a,b,cc,d])=>c.lng>=a&&c.lng<=cc&&c.lat>=b&&c.lat<=d))}
+const area=s=>Math.min(...s.boxes.map(([a,b,c,d])=>(c-a)*(d-b)));
+function here(){const c=map.getCenter();return SRC.filter(s=>s.id!=='world'&&layers[s.id]&&s.boxes.some(([a,b,cc,d])=>c.lng>=a&&c.lng<=cc&&c.lat>=b&&c.lat<=d)).sort((x,y)=>area(x)-area(y))}
 function badge(){const h=here(),z=map.getZoom();let t;
  if(!h.length){const any=SRC.some(s=>s.id!=='world'&&inBoxes(s,map.getCenter().lng,map.getCenter().lat,map.getCenter().lng,map.getCenter().lat)&&z<s.min);t=any?'<b>Zoom in</b> <i>for LiDAR here</i>':'<b>Global terrain</b> <i>no open LiDAR here</i>'}
  else{const s=h[0];t=`<b>${esc(s.name)} LiDAR</b> <i>${esc(s.res.split(',')[0])}${s.kind==='raw'?' · all views':' · provider shading'}</i>`}
@@ -368,15 +374,66 @@ const LOOK=[
  ['Field system','A grid of low banks, like a waffle (Celtic fields) or long parallel stripes (medieval ridge and furrow, which is common, not a find).','<path d="M6 6h60v60H6zM26 6v60M46 6v60M6 26h60M6 46h60" stroke="#e4572e" stroke-width="3" fill="none"/>']
 ];
 const FALSE='Things that fool people: modern drainage ditches, tyre tracks, bomb craters, tree-throw pits, quarries, and straight stripes where two LiDAR flights meet.';
-const PRACTICE=[['Monks Mound, Cahokia','Illinois, USA',38.6604,-90.062,17],['Serpent Mound','Ohio, USA',39.0254,-83.4303,17],['Newark Octagon Earthworks','Ohio, USA',40.0536,-82.4464,16],['Poverty Point','Louisiana, USA',32.6358,-91.4075,16],['Pachaug State Forest stone walls','Connecticut, USA',41.585,-71.85,16],['Maiden Castle hillfort','Dorset, England',50.6947,-2.4669,16],['Avebury henge','Wiltshire, England',51.4286,-1.8544,16],['Old Sarum','Wiltshire, England',51.093,-1.8044,17],['Hadrian\'s Wall at Housesteads','Northumberland, England',55.013,-2.331,16],['Hunneschans ring fort','Uddel, Netherlands',52.2468,5.7642,17],['Carnuntum Roman city','Lower Austria',48.112,16.86,16],['Daisen Kofun keyhole tomb','Sakai, Japan',34.564,135.4878,16]];
+const PRACTICE=[['Monks Mound, Cahokia','Illinois, USA',38.6604,-90.062,17],['Serpent Mound','Ohio, USA',39.0254,-83.4303,17],['Newark Octagon Earthworks','Ohio, USA',40.0536,-82.4464,16],['Poverty Point','Louisiana, USA',32.6358,-91.4075,16],['Pachaug State Forest stone walls','Connecticut, USA',41.585,-71.85,16],['Maiden Castle hillfort','Dorset, England',50.6947,-2.4669,16],['Avebury henge','Wiltshire, England',51.4286,-1.8544,16],['Old Sarum','Wiltshire, England',51.093,-1.8044,17],['Hadrian\'s Wall at Housesteads','Northumberland, England',55.013,-2.331,16],['Hunneschans ring fort','Uddel, Netherlands',52.2468,5.7642,17],['Carnuntum Roman city','Lower Austria',48.112,16.86,16],['Daisen Kofun keyhole tomb','Sakai, Japan',34.564,135.4878,16],['Buckland Rings hillfort','Hampshire, England',50.7699,-1.5547,17],['Ermelo-Leuvenum Roman camp','Veluwe, Netherlands',52.2845,5.69,16]];
 
+
+/* ================= DISCOVERIES MADE WITH LIDAR =================
+   [name, place, year, what LiDAR showed, lat, lon, zoom, best view, exact spot?, link] */
+const DISC=[
+ ['Lost Roman road, Ribchester to Lancaster','Lancashire, England','2016','A retired road engineer used the Environment Agency\'s free LiDAR to trace 17 km of Roman road nobody had mapped, running via Longridge and Inglewhite.',53.843,-2.645,14,'relief',0,'https://www.gov.uk/government/news/lasers-reveal-lost-roman-roads'],
+ ['Bodbury Ring, six times bigger','Long Mynd, Shropshire, England','2024','The small ring turned out to be one corner of a hillfort that once enclosed the whole ridgetop.',52.5481,-2.8197,16,'sun',1,'https://www.nationaltrust.org.uk/visit/shropshire-staffordshire/carding-mill-valley-on-the-long-mynd/bodbury-ring-hillfort-discovered-to-be-six-times-larger-than-originally-thought'],
+ ['Bodmin Moor\'s hidden landscape','Cornwall, England','2020','Exeter archaeologists working through the LiDAR found dozens of new prehistoric sites and many unrecorded medieval farmsteads.',50.5625,-4.6132,15,'relief',0,'https://www.rnz.co.nz/news/world/422587/britain-s-newly-discovered-ancient-sites'],
+ ['Anglo-Saxon island at Little Carlton','Lincolnshire, England','2016','LiDAR showed a low island in former marshland, home to a wealthy settlement of about AD 680–850 where writing styluses turned up.',53.347,0.1006,15,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Roman camp beyond the frontier, Hoog Buurlo','Veluwe, Netherlands','2025','A student\'s route model plus LiDAR found a 9-hectare Roman marching camp north of the empire\'s border. Look just east of the crosshair.',52.1784,5.8458,15,'relief',0,'https://www.uu.nl/en/news/roman-army-camp-found-beyond-roman-empires-northern-frontier'],
+ ['Roman camp in the woods, Ermelo','Veluwe, Netherlands','2020','Spotted in LiDAR by Wouter Verschoof-van der Vaart. A dig then found a Roman brooch and pottery in the bank.',52.2835,5.6321,16,'relief',1,'https://universiteitleiden.nl/en/news/2020/09/archaeologists-find-roman-camp-near-ermelo'],
+ ['Augustan marching camp, Bielefeld-Sennestadt','North Rhine-Westphalia, Germany','2017','A Dutch volunteer combing the free laser scans found a Roman camp from the time of Augustus beside the Menkhauser Bach.',51.9523,8.6394,15,'relief',0,'https://wissenschaft.de/artikel/roemerlager-in-bielefeld-entdeckt'],
+ ['Roman training grounds, Kottenforst','Near Bonn, Germany','2020s','LiDAR added many unknown Roman practice camps to the known ones, making this the largest surviving Roman training ground.',50.661,7.0836,15,'relief',0,'https://journals.ub.uni-heidelberg.de/index.php/air/article/view/90994/85715'],
+ ['Gallo-Roman fields under Haye Forest','Near Nancy, France','2007','France\'s first archaeological LiDAR survey found Roman-era field banks and farms preserved under the trees.',48.665,6.075,15,'relief',0,'https://core.ac.uk/download/224051897.pdf'],
+ ['WWI craters and trenches, Hill 60','Ypres, Belgium','2010s','Flanders\' 25 cm LiDAR shows shell craters, trench lines and mine craters from the First World War.',50.8242,2.93,17,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['1830s army camps, Oirschot heath','Noord-Brabant, Netherlands','2010s','LiDAR picked out tent rows, earthworks and a command post from the Belgian–Dutch separation war.',51.4814,5.3245,15,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Fort Anne','Annapolis Royal, Nova Scotia','2010s','LiDAR and old maps helped reconstruct the star fort as it stood around 1706.',44.7411,-65.5189,17,'multi',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Cahokia palisades and mounds','Illinois, USA','2010s','LiDAR traced palisade lines, a house on top of a mound and the true shapes of other mounds around Monks Mound.',38.6604,-90.062,16,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Lost colonial New England','Pachaug State Forest, Connecticut','2014','UConn researchers found farmsteads, roads, dams and stone walls abandoned under the forest.',41.585,-71.85,16,'relief',0,'https://www.nationalgeographic.com/adventure/article/140103-new-england-archaeology-lidar-science'],
+ ['Hopeton Earthworks','Ohio, USA','2012','Plowed almost flat, the Hopewell great circle and square reappear in the LiDAR.',39.3837,-82.9782,16,'relief',1,'https://www.nps.gov/hocu/learn/historyculture/hopeton-earthworks.htm'],
+ ['Great Hopewell Road','Newark, Ohio, USA','2010s','LiDAR adds evidence for a 2,000-year-old walled road thought to run 60 miles from Newark to Chillicothe.',40.029,-82.458,15,'relief',0,'https://en.wikipedia.org/wiki/Great_Hopewell_Road'],
+ ['Raleigh Island shell rings','Gulf Coast, Florida','2019','Drone LiDAR revealed 37 rings of oyster shell up to 4 m tall: a bead-making village of AD 900–1200. The public LiDAR here is coarser, so look for the rings on the island\'s west end.',29.2247,-83.0662,16,'sun',0,'https://pmc.ncbi.nlm.nih.gov/articles/PMC6876196'],
+ ['Valeriana','Campeche, Mexico','2024','Found in an old environmental LiDAR survey: a dense Maya city with pyramids and a ballcourt, a 15-minute walk from a highway.',18.9025,-89.3175,15,'relief',1,'https://en.wikipedia.org/wiki/Valeriana_(archaeological_site)'],
+ ['Ocomtún','Campeche, Mexico','2023','A Maya city with pyramids, plazas and a ballcourt, hidden in the Balamkú reserve.',18.8381,-89.874,15,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Aguada Fénix','Tabasco, Mexico','2020','A ceremonial platform 1.4 km long and about 3,000 years old, the largest early Maya monument known.',17.8,-91.15,14,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Mirador–Calakmul Basin','Petén, Guatemala','2022','Around 1,000 settlements joined by raised causeways, with pyramids, ballcourts and reservoirs.',17.755,-89.9204,13,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Tikal\'s Teotihuacan compound','Petén, Guatemala','2021','What looked like natural hills is a scaled-down copy of a citadel in Teotihuacan, Mexico, about AD 250.',17.2221,-89.6236,15,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Caracol','Cayo, Belize','2009','The pioneering Maya LiDAR survey: a vast city of causeways, terraces and houses around Belize\'s tallest ancient building.',16.7639,-89.1176,14,'relief',1,'https://discovermagazine.com/the-sciences/from-ruins-to-ancient-farming-lidar-technology-helps-reveal-ancient'],
+ ['San Lorenzo','Veracruz, Mexico','2021','The Olmec capital: a central rectangular plaza and more than 400 surrounding structures.',17.7333,-94.8,15,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Izapa\'s kingdom','Chiapas, Mexico','2018','41 settlements within about 22 km of the ancient city, some apparently built for defence.',14.9234,-92.1798,13,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Angamuco','Michoacán, Mexico','2018','A Purépecha city with tens of thousands of building foundations spread across a lava field.',19.584,-101.4949,15,'relief',1,'https://www.wikidata.org/wiki/Q49165512'],
+ ['Greater Angkor','Siem Reap, Cambodia','2015','The biggest archaeological LiDAR project of its decade: neighbourhoods, roads, canals and dams around the temples.',13.4125,103.8667,14,'relief',0,'https://archaeology.org/issues/january-february-2021/collection/cambodia-angkor-scanning/top-10-discoveries-of-the-decade/'],
+ ['Mahendraparvata','Phnom Kulen, Cambodia','2013','A lost Khmer city on a forested plateau, older than Angkor Wat.',13.6128,104.1125,14,'relief',0,'https://www.wikidata.org/wiki/Q13473659'],
+ ['Casarabe culture towns','Llanos de Mojos, Bolivia','2022','Amazonian towns with platforms, raised causeways, canals and reservoirs, built about AD 500–1400.',-14.8707,-64.48,14,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Upano Valley cities','Morona Santiago, Ecuador','2024','More than 6,000 earthen mounds and long straight roads: Amazon cities over 2,000 years old.',-2.31,-78.12,12,'relief',0,'https://blog.historicaerials.com/?p=295'],
+ ['Tugunbulak','Uzbekistan','2024','A medieval Silk Road city 2,000 m up in the mountains, mapped by drone LiDAR.',39.7032,68.2657,15,'relief',1,'https://www.wikidata.org/wiki/Q130708103'],
+ ['Borgring','Zealand, Denmark','2014','A Viking ring fortress from the reign of Harald Bluetooth, about AD 975.',55.4697,12.1219,16,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Antonine Wall','Central Scotland','2010s','Previously undetected stretches of Rome\'s northernmost wall, helping fix its true line.',55.9978,-3.856,15,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Jerash','Jordan','2010s','Buildings, water channels, cisterns, roads and fields around the Roman city.',32.2723,35.8914,15,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago']
+];
+const covered=(lat,lon)=>country(lat,lon).length>0;
+const dLayer=L.layerGroup();
+function drawDisc(){dLayer.clearLayers();DISC.forEach((d,i)=>{const away=!covered(d[4],d[5]);L.marker([d[4],d[5]],{icon:L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:`<div class="dicon${away?' away':''}"></div>`}),keyboard:false,title:d[0]}).bindPopup(`<b>${esc(d[0])}</b><br><span style="color:var(--mute)">${esc(d[1])} · ${esc(d[2])}</span><br>${esc(d[3])}<br><a href="#" data-look="${i}">Look closer</a> · <a href="${esc(d[9])}" target="_blank" rel="noopener">Read ↗</a>`).addTo(dLayer)})}
+function setDisc(){if(P.disc!==false){if(!map.hasLayer(dLayer))dLayer.addTo(map)}else if(map.hasLayer(dLayer))map.removeLayer(dLayer)}
+function look(i){const d=DISC[i];const away=!covered(d[4],d[5]);closeSheet();P.mode=d[7];if(away){P.sat=60}else if(P.sat>=60)P.sat=0;save();renderTune();setSat();schedRepaint();map.setView([d[4],d[5]],d[6]);
+ toast(away?'No public LiDAR here: satellite blended in':(d[8]?d[0]:'Approximate spot: look around'))}
+function sitesHtml(){const here2=DISC.map((d,i)=>[d,i]).filter(([d])=>covered(d[4],d[5])),away=DISC.map((d,i)=>[d,i]).filter(([d])=>!covered(d[4],d[5]));
+ const item=([d,i])=>`<div class="item"><h4>${esc(d[0])}${d[8]?'':'<span class="tag">area</span>'}</h4><div class="meta">${esc(d[1])} · found ${esc(d[2])}</div><p>${esc(d[3])}</p><div class="row"><button class="btn${covered(d[4],d[5])?' go':''}" data-look="${i}">Look</button><a class="btn" href="${esc(d[9])}" target="_blank" rel="noopener">Read about it ↗</a></div></div>`;
+ return `<p>Places where LiDAR revealed what nobody had seen on the ground. Gold diamonds on the map mark them too.</p><div class="row" style="margin-bottom:6px"><button class="chip" id="discToggle" aria-pressed="${P.disc!==false}">${P.disc!==false?'Shown on map':'Hidden on map'}</button></div>
+ <h3>See them in Barrow's LiDAR <span class="tag gold">${here2.length}</span></h3><p style="font-size:14px;color:var(--mute)">"Area" means the published location is approximate, or the feature is spread out: pan around.</p><div class="list">${here2.map(item).join('')}</div>
+ <h3>Elsewhere <span class="tag">${away.length}</span></h3><p style="font-size:14px;color:var(--mute)">These scans aren't public, so Barrow shows satellite over coarse terrain. The article has the LiDAR images.</p><div class="list">${away.map(item).join('')}</div>
+ <h3>Famous earthworks to practise on</h3><div class="list">${PRACTICE.map((p,i)=>`<div class="item"><h4>${esc(p[0])}</h4><div class="meta">${esc(p[1])}</div><div class="row"><button class="btn" data-practice="${i}">Fly there</button></div></div>`).join('')}</div>`}
 function learnHtml(){return `<p>LiDAR fires laser pulses through the trees and keeps only those that hit the ground. Shaded, that bare earth shows banks, ditches and mounds a few centimetres high that nobody can see on foot.</p>
  <h3>How to look</h3><p><b>Relief</b> works best: it paints anything higher than its surroundings warm and anything lower cool, so mounds glow and ditches show blue. <b>Feature size</b> sets what counts as "surroundings": small for cellar holes, larger for hillforts. <b>Low sun</b> mimics evening light; turn the sun around, because features running towards it vanish.</p>
  <div class="legend"><span>Lower</span><span class="bar"></span><span>Higher</span></div>
  <h3>What to look for</h3>${LOOK.map(([t,d,g])=>`<div class="look"><svg viewBox="0 0 72 72" aria-hidden="true">${g}</svg><div><b>${t}</b><span>${d}</span></div></div>`).join('')}
  <p style="margin-top:12px">${FALSE}</p>
  <div class="warn">Look, don't dig. Most sites are protected by law and many are on private land. Report a strong find to the State Historic Preservation Office (US), the county Historic Environment Record (England) or your national heritage agency.</div>
- <h3>Practise on known sites</h3><div class="list">${PRACTICE.map((p,i)=>`<div class="item"><h4>${esc(p[0])}</h4><div class="meta">${esc(p[1])}</div><div class="row"><button class="btn" data-practice="${i}">Fly there</button></div></div>`).join('')}</div>`}
+ <h3>Practise</h3><p>The Sites tab has places LiDAR has already revealed, plus famous earthworks to train your eye on.</p>`}
 function sourcesHtml(){const tool=SRC.filter(s=>s.kind==='raw'&&s.id!=='world'),img=SRC.filter(s=>s.kind!=='raw');
  const row=s=>`<div class="src"><b>${esc(s.name)}${s.kind==='raw'&&s.id!=='world'?'<span class="tool">ALL VIEWS</span>':''}</b><small>${esc(s.org)} · ${esc(s.res)}</small><button class="btn small" data-fly="${s.id}">Go</button></div>`;
  return `<p>Barrow picks the best free LiDAR for wherever the map is, automatically.</p><h3>All views (data drawn in your browser)</h3>${tool.map(row).join('')}<h3>Provider shading (fixed light)</h3>${img.map(row).join('')}<h3>Everywhere else</h3>${row(S.world)}<h3>Not available yet</h3>${MISSING.map(([a,b])=>`<div class="src"><b>${esc(a)}</b><small>${esc(b)}</small></div>`).join('')}<p class="meta" style="margin-top:14px;font-size:13px;color:var(--mute)">Known sites come from Wikidata and OpenStreetMap. Place search by OpenStreetMap Nominatim.</p>`}
@@ -410,7 +467,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,a')
  if(t.id==='moreBtn'){showMore=!showMore;renderTune();return}
  if(t.id==='lblBtn'){P.labels=!P.labels;save();setLabels();renderTune();return}
  if(t.dataset.panel){const p=t.dataset.panel;if(p==='explore'){closeSheet();return}setTab(p);
-  if(p==='finds')openSheet('Your finds',findsHtml());else if(p==='learn')openSheet('Learn to read LiDAR',learnHtml());else if(p==='sources')openSheet('LiDAR sources',sourcesHtml());else if(p==='scan'){if(scan.on){setTab('scan');return}openSheet('Scan an area',scanHtml())}return}
+  if(p==='finds')openSheet('Your finds',findsHtml());else if(p==='learn')openSheet('Learn to read LiDAR',learnHtml());else if(p==='sites')openSheet('Sites found with LiDAR',sitesHtml());else if(p==='sources')openSheet('LiDAR sources',sourcesHtml());else if(p==='scan'){if(scan.on){setTab('scan');return}openSheet('Scan an area',scanHtml())}return}
  if(t.id==='shX'){closeSheet();return}
  if(t.dataset.ftype!=null){draft.type=TYPES[+t.dataset.ftype];$$('[data-ftype]').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
  if(t.dataset.fconf!=null){draft.conf=+t.dataset.fconf;$$('[data-fconf]').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
@@ -420,6 +477,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,a')
  if(t.dataset.del){finds=finds.filter(x=>x.id!==t.dataset.del);saveFinds();$('#shB').innerHTML=findsHtml();return}
  if(t.dataset.near){const f=finds.find(x=>x.id===t.dataset.near),box=$('#near-'+f.id);box.textContent='Checking Wikidata within 600 m…';try{const L3=await knownNear(f.lat,f.lon);box.innerHTML=L3.length?'<b style="font-size:14px">Recorded nearby:</b>'+L3.map(k=>`<a href="${esc(k.url)}" target="_blank" rel="noopener">${esc(k.name)} · ${k.m} m away ↗</a>`).join(''):'<span style="font-size:14px;color:var(--mute)">Nothing recorded within 600 m on Wikidata. That doesn\'t prove it\'s new: local heritage records hold far more.</span>'}catch(err){box.textContent='Could not reach Wikidata.'}return}
  if(t.dataset.export){exportFinds(t.dataset.export);return}
+ if(t.dataset.look){e.preventDefault();map.closePopup();look(+t.dataset.look);return}
+ if(t.id==='discToggle'){P.disc=P.disc===false;save();setDisc();t.setAttribute('aria-pressed',P.disc!==false);t.textContent=P.disc!==false?'Shown on map':'Hidden on map';return}
  if(t.dataset.practice){const p=PRACTICE[+t.dataset.practice];closeSheet();map.setView([p[2],p[3]],p[4]);toast(p[0]);return}
  if(t.dataset.fly){const s=S[t.dataset.fly],b=s.boxes[0];closeSheet();if(s.id==='world')map.setView([20,0],3);else map.fitBounds([[b[1],b[0]],[b[3],b[2]]]);return}
  if(t.dataset.openfind){e.preventDefault();setTab('finds');openSheet('Your finds',findsHtml());setTimeout(()=>{const el=$('#find-'+t.dataset.openfind);el&&el.scrollIntoView({block:'start'})},50);return}
@@ -445,7 +504,7 @@ addEventListener('resize',sizeDock);
 addEventListener('hashchange',()=>{const m=location.hash.match(/^#(\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)/);if(m){const c=map.getCenter();if(Math.abs(c.lat-m[2])>1e-4||Math.abs(c.lng-m[3])>1e-4||map.getZoom()!=+m[1])map.setView([+m[2],+m[3]],+m[1])}});
 
 /* ================= START ================= */
-renderTune();drawFinds();updateLayers();setLabels();setSat();
+renderTune();drawFinds();drawDisc();setDisc();updateLayers();setLabels();setSat();
 if(!store.get('seen',false)){store.set('seen',true);setTimeout(()=>{setTab('learn');openSheet('Welcome to Barrow',`<p>Barrow shows the bare earth under forests and fields using the free LiDAR scans governments publish, so you can hunt for mounds, earthworks, old roads and lost farms.</p><p>It opens on Pachaug State Forest in Connecticut, where LiDAR revealed a lost colonial landscape of stone walls and farmsteads under the trees.</p>`+learnHtml())},400)}
 }
 </script>
