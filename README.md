@@ -36,10 +36,24 @@ Relief, Low sun and the other adjustable views work wherever Barrow gets the raw
 
 ## Tools
 
+- **Dowse**: Barrow searches the view for you. It measures the ground itself, finds mounds, hollows, rings, enclosures and straight banks, scores each one, and walks you through them with a close-up, a cross-section and a score. Answer "Possible site" or "Not a site" and Barrow learns what you care about; your answers re-rank future results. Works offline, no AI needed.
+- **Inspector**: tap the magnifier (or "Inspect" on a find) for a contact sheet of the same ground in four lights (relief, low sun from the northwest and northeast, slope), the measurements, a cross-section and Barrow's own free read of what speaks for and against people having made it.
 - **Scan**: sweep an area square by square (about 350 m each) and mark each one "nothing" or "possible site".
 - **Finds**: flag possible sites with type, confidence and notes. Export to GeoJSON, KML (Google Earth) or CSV. Check Wikidata for recorded sites nearby.
 - **Known sites**: show recorded archaeological sites from Wikidata and OpenStreetMap.
 - **Learn**: what features look like, common false alarms, and practice sites.
+
+## Optional AI (your own OpenRouter key)
+
+Everything above works without AI. Add an OpenRouter key under More, AI settings, and three extras switch on:
+
+- **The panel**: three different AI models look at the Inspector's four views. The Excavator argues people made it, the Skeptic argues nature or modern work, and the Judge weighs both, gives a verdict with a confidence, and names the one check that would settle it. About a cent per panel with the default models.
+- **AI eyes**: while dowsing, one model looks at the whole view and points at anything it thinks Barrow's measurements missed. Spots both agree on get a gold ring.
+- **Describe your hunt**: type what you're after ("small round burial mounds on ridge tops") and Barrow turns it into a dowsing preset.
+
+The key stays on your phone and is sent only to openrouter.ai, along with the picture of the ground, the measurements and the rough area. You pick the models; Barrow shows a rough price for each and keeps a running total.
+
+The version from before December 2026 is still at [classic.html](classic.html).
 
 Finds are stored on your device only.
 
