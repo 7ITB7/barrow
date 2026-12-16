@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0c0f0d">
+<title>Barrow</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500;600&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a field surveyor's instrument at night: exact, quiet, outdoorsy, no hype
+   IDEA: the bare-earth scan is the picture; finds are hi-vis survey flags; the machine's readings are set in a surveyor's mono; AI is brass, used sparingly
+   COLOUR+TYPE: graphite chrome with hairlines, chalk text, survey orange for action, brass only for AI; Archivo (wide cuts for headings), IBM Plex Mono for every number, UnifrakturMaguntia for the name only
+   LAYOUT: map edge to edge, search on top, instrument readout over the map, controls and tabs in thumb reach, sheets slide up */
+:root{color-scheme:dark;
+ --bg:#0c0f0d;--glass:rgba(16,20,17,.9);--p1:#151a16;--p2:#1c231e;--p3:#263028;--hair:rgba(236,239,232,.09);--hair2:rgba(236,239,232,.17);
+ --ink:#ecefe8;--ink2:#cfd6cf;--mute:#93a095;--dim:#6a766c;--flag:#ff6a1f;--flag2:#ff8a4c;--warm:#e4572e;--cool:#2f6fbf;--brass:#e3b55b;--brass2:#f3d08a;--ok:#9fd18b;--bad:#f07a6a;--focus:#ffd34d;
+ --sans:"Archivo",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;--mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+ --lift:0 18px 40px -18px rgba(0,0,0,.75),0 2px 6px rgba(0,0,0,.25);--inner:inset 0 1px 0 rgba(255,255,255,.045)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:10px}
+.mono{font-family:var(--mono);font-feature-settings:"zero" 1;letter-spacing:-.01em}
+.eyebrow{font:600 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+#map{position:fixed;inset:0;background:#8d918c}
+.leaflet-container{font:inherit;background:#8d918c}
+.leaflet-control-attribution{font:10px var(--sans);background:rgba(12,15,13,.66)!important;color:#c3ccc4;border-radius:8px 0 0 0}
+.leaflet-control-attribution a{color:#fff}
+.leaflet-bottom.leaflet-right{bottom:calc(var(--dockH,190px) + 2px)}
+.leaflet-control-zoom{display:none}
+.glass{background:var(--glass);border:1px solid var(--hair);box-shadow:var(--lift),var(--inner);-webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25)}
+
+/* ---------- top ---------- */
+.top{position:fixed;z-index:1000;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;align-items:center}
+.brand{flex:none;height:48px;padding:0 14px 0 13px;border-radius:15px;display:flex;align-items:center;gap:9px}
+.brand b{font:400 28px/1 "UnifrakturMaguntia",serif;letter-spacing:.01em;transform:translateY(1px)}
+.brand i{width:7px;height:7px;border-radius:50%;background:var(--dim);box-shadow:0 0 0 3px rgba(147,160,149,.12)}
+.brand i.ai{background:var(--brass);box-shadow:0 0 0 3px rgba(227,181,91,.18)}
+form.find{flex:1;display:flex;height:48px;border-radius:15px;overflow:hidden}
+form.find input{flex:1;background:none;border:0;padding:0 14px;font-size:16px;color:var(--ink);outline:none}
+form.find input::placeholder{color:var(--mute)}
+form.find button{border:0;background:none;width:48px;display:grid;place-items:center;color:var(--ink2)}
+.badge{position:fixed;z-index:999;top:calc(64px + env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:center;pointer-events:none}
+.badge span{pointer-events:auto;max-width:100%;border-radius:999px;padding:6px 13px;font-size:12.5px;color:var(--ink);display:inline-flex;gap:8px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge b{font-weight:650}
+.badge i{font-style:normal;color:var(--mute)}
+.badge .spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--hair2);border-top-color:var(--flag);animation:sp .9s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(1turn)}}
+.results{position:fixed;z-index:1001;top:calc(62px + env(safe-area-inset-top));left:10px;right:10px;max-width:560px;margin:0 auto;border-radius:15px;overflow:hidden}
+.results button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--hair);padding:12px 15px;min-height:50px;font-size:15px}
+.results button:first-child{border-top:0}
+.results small{display:block;color:var(--mute);font-size:12px}
+
+/* ---------- reticle, side buttons, readout ---------- */
+.cross{position:fixed;z-index:500;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none}
+.side{position:fixed;z-index:1000;right:10px;top:calc(108px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
+.rb{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:var(--ink)}
+.rb svg{width:21px;height:21px}
+.rb[aria-pressed=true]{background:var(--ink);color:#111}
+.rb.flag{background:var(--flag);border-color:transparent;color:#1b0e05;box-shadow:0 12px 26px -10px rgba(255,106,31,.7),var(--inner)}
+.rb.lens{color:var(--brass2)}
+.hud{position:fixed;z-index:900;left:12px;bottom:calc(var(--dockH,190px) + 10px);display:flex;flex-direction:column;gap:5px;pointer-events:none;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.5)}
+.hud .co{font:500 11px/1 var(--mono);letter-spacing:.02em}
+.scale{display:flex;align-items:flex-end;gap:7px;font:500 11px/1 var(--mono)}
+.scale i{display:block;height:7px;border:2px solid #fff;border-top:0;box-shadow:0 1px 2px rgba(0,0,0,.8)}
+
+/* ---------- dock ---------- */
+.dock{position:fixed;z-index:1000;left:0;right:0;bottom:0;border-width:1px 0 0;border-radius:22px 22px 0 0;padding:10px 10px calc(4px + env(safe-area-inset-bottom))}
+.modes{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:3px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid var(--hair)}
+.modes::-webkit-scrollbar{display:none}
+.mode{flex:none;min-height:40px;padding:0 13px;border-radius:999px;border:0;background:none;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;color:var(--ink2)}
+.mode[aria-pressed=true]{background:var(--ink);color:#121512;box-shadow:0 4px 12px -4px rgba(0,0,0,.6)}
+.mode .sw{width:13px;height:13px;border-radius:50%;flex:none}
+.tune{display:grid;grid-template-columns:auto minmax(0,1fr) 4em;align-items:center;gap:2px 12px;margin-top:6px;font-size:12.5px;color:var(--mute)}
+.tune output{text-align:right;color:var(--ink);font:500 12px var(--mono);white-space:nowrap}
+.tune label{white-space:nowrap}
+input[type=range]{width:100%;height:32px;background:none;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--p3)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--p3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--ink);border:4px solid #141814;box-shadow:0 0 0 1px var(--hair2)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:4px solid #141814}
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin-top:8px;border-top:1px solid var(--hair);padding-top:4px}
+.tabs button{position:relative;border:0;background:none;min-height:50px;border-radius:12px;color:var(--mute);font-size:11px;font-weight:600;letter-spacing:.01em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tabs button svg{width:21px;height:21px}
+.tabs button[aria-pressed=true]{color:var(--ink)}
+.tabs button[aria-pressed=true]::before{content:"";position:absolute;top:-5px;left:28%;right:28%;height:2px;border-radius:2px;background:var(--flag)}
+.tabs button.dw[aria-pressed=true]::before{background:var(--flag)}
+.tabs .n{color:var(--flag);font-family:var(--mono)}
+
+/* ---------- buttons, chips ---------- */
+.btn{min-height:48px;border-radius:14px;border:1px solid var(--hair2);background:var(--p2);font-weight:650;font-size:14.5px;padding:0 15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink);box-shadow:var(--inner)}
+.btn.go{background:var(--ink);color:#121512;border-color:transparent}
+.btn.flag{background:var(--flag);color:#1b0e05;border-color:transparent}
+.btn.brass{background:linear-gradient(180deg,#f0c873,#d9a645);color:#1d1406;border-color:transparent}
+.btn.small{min-height:40px;font-size:13.5px;border-radius:12px;padding:0 12px}
+.btn.ghost{background:none;box-shadow:none}
+.btn.wide{width:100%}
+.linkbtn{border:0;background:none;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
+.chip{min-height:40px;border-radius:999px;border:1px solid var(--hair2);background:var(--p2);padding:0 14px;font-size:13.5px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:#121512;border-color:transparent}
+.chip.flagc[aria-pressed=true]{background:var(--flag);color:#1b0e05}
+.tag{display:inline-block;font:600 10px/1.6 var(--mono);letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px;background:var(--p3);color:var(--ink2)}
+.tag.gold,.tag.brass{background:rgba(227,181,91,.16);color:var(--brass2);box-shadow:inset 0 0 0 1px rgba(227,181,91,.35)}
+.tag.free{background:rgba(159,209,139,.12);color:var(--ok);box-shadow:inset 0 0 0 1px rgba(159,209,139,.3)}
+
+/* ---------- scan bar ---------- */
+.scanbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.scanbar .meta{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;color:var(--mute)}
+.scanbar .meta b{color:var(--ink);font-family:var(--mono)}
+.prog{grid-column:1/-1;height:4px;border-radius:2px;background:var(--p3);overflow:hidden}.prog i{display:block;height:100%;background:var(--flag)}
+.more{border:0;background:none;color:var(--mute);font-size:13px;min-height:32px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- dowse bar ---------- */
+.dw{margin-top:8px;display:grid;gap:8px}
+.dwhead{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:11px;align-items:center}
+.dwhead canvas,.dwhead img{width:64px;height:64px;border-radius:12px;display:block;background:#8d918c;box-shadow:0 0 0 1px var(--hair2)}
+.dwhead b{display:block;font-size:15.5px;font-weight:700;line-height:1.25;font-stretch:105%}
+.dwhead small{display:block;color:var(--mute);font:500 11.5px/1.45 var(--mono);margin-top:2px}
+.score{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font:600 14px var(--mono);background:conic-gradient(var(--flag) calc(var(--s)*1%),var(--p3) 0);position:relative}
+.score::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--p1)}
+.score span{position:relative}
+.dwrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.dwnav{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(0,1.5fr) 48px;gap:6px}
+.dwnav .btn{min-height:42px;padding:0 8px;font-size:13.5px}
+.agree{display:inline-flex;align-items:center;gap:5px;color:var(--brass2);font:600 11px var(--mono);letter-spacing:.04em}
+.ansd{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.ansd.yes{color:var(--flag2)}.ansd.no{color:var(--dim)}
+.prof{width:100%;height:40px;display:block}
+.prof .pf{fill:rgba(255,106,31,.14)}.prof .pl{fill:none;stroke:var(--flag2);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.prof .pc{stroke:var(--hair2);stroke-dasharray:2 3;vector-effect:non-scaling-stroke}
+.profcap{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);margin-top:2px}
+
+/* candidate markers */
+.cm{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 11px/1 var(--mono);color:#121512;background:var(--c,#fff);border:2px solid #121512;box-shadow:0 3px 8px rgba(0,0,0,.5);transition:transform .15s}
+.cm.on{transform:scale(1.3);box-shadow:0 0 0 3px rgba(255,255,255,.9),0 6px 14px rgba(0,0,0,.6)}
+.cm.a-no{opacity:.45;filter:grayscale(1)}
+.cm.a-yes{background:var(--flag)}
+.cm.agree{outline:2px solid var(--brass);outline-offset:2px}
+.k-mound{--c:#ff9a5c}.k-hollow{--c:#7fb0ec}.k-ring{--c:#ecefe8}.k-line{--c:#b8dca8}.k-ai{--c:var(--brass)}.k-spot{--c:#ecefe8}
+
+/* ---------- sheet ---------- */
+.scrim{position:fixed;inset:0;z-index:1100;background:rgba(4,6,5,.5);animation:fade .2s ease}
+.sheet{position:fixed;z-index:1101;left:0;right:0;bottom:0;max-height:88vh;display:flex;flex-direction:column;background:linear-gradient(180deg,#1a201b,#131814 140px);border-top:1px solid var(--hair2);border-radius:24px 24px 0 0;box-shadow:0 -24px 60px rgba(0,0,0,.55);animation:rise .32s cubic-bezier(.2,.9,.25,1)}
+@keyframes rise{from{transform:translateY(40px);opacity:.4}}
+@keyframes fade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.sheet,.scrim{animation:none}.badge .spin{animation:none}}
+.sheet::before{content:"";position:absolute;top:7px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:var(--hair2)}
+@media(min-width:900px){.sheet{left:auto;right:16px;bottom:16px;width:460px;border-radius:22px;border:1px solid var(--hair2);max-height:calc(100vh - 32px)}.sheet::before{display:none}}
+.sheet header{display:flex;align-items:flex-end;gap:10px;padding:20px 14px 12px 20px;border-bottom:1px solid var(--hair)}
+.sheet header div{flex:1}
+.sheet h2{margin:4px 0 0;font-size:22px;font-weight:800;line-height:1.15;font-stretch:112%;letter-spacing:-.01em}
+.x{width:42px;height:42px;border-radius:50%;border:1px solid var(--hair);background:var(--p2);font-size:20px;line-height:1;flex:none}
+.sheet .body{overflow:auto;padding:16px 20px calc(22px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet p{margin:0 0 12px;color:var(--ink2);font-size:15px}
+.sheet p.lede{color:var(--ink);font-size:16px}
+.sheet .hint{font-size:13px;color:var(--mute)}
+.sheet h3{margin:22px 0 9px;font:700 12px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.sheet h3:first-child{margin-top:4px}
+textarea,.field{width:100%;border-radius:12px;border:1px solid var(--hair2);background:#0e120f;padding:11px 12px;font-size:16px;color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+select.field{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px;font-size:14px}
+.ask{display:flex;gap:8px}.ask .field{flex:1}
+.lbl{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.list{display:grid;gap:10px}
+.item{background:var(--p2);border:1px solid var(--hair);border-radius:16px;padding:13px 14px;box-shadow:var(--inner)}
+.item h4{margin:0;font-size:15.5px;font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item .meta{font:500 11.5px/1.5 var(--mono);color:var(--mute);margin-top:3px}
+.item p{margin:7px 0 0;font-size:14px}
+.item .row{margin-top:10px}
+.item .row .btn{min-height:40px;font-size:13px;padding:0 11px;border-radius:11px}
+.citem{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;width:100%;color:var(--ink);font:inherit}
+.citem img{width:72px;height:72px;border-radius:12px;display:block;background:#8d918c;box-shadow:0 0 0 1px var(--hair2)}
+.citem b{display:block;font-size:15px}.citem small{display:block;color:var(--mute);font:500 11.5px var(--mono)}
+.pin{width:11px;height:11px;border-radius:2px 50% 50% 50%;background:var(--flag);transform:rotate(45deg);flex:none}
+.src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--hair)}
+.src b{font-size:15px}.src small{grid-column:1;color:var(--mute);font-size:12.5px}
+.src .tool{font:600 10px/1.6 var(--mono);letter-spacing:.06em;border-radius:6px;padding:0 6px;background:var(--flag);color:#1b0e05;margin-left:6px;vertical-align:2px}
+.src .btn{grid-row:1/3;grid-column:2}
+.legend{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);margin:0 0 12px}
+.legend .bar{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--cool),#9aa09a,var(--warm))}
+.look{display:grid;grid-template-columns:72px minmax(0,1fr);gap:13px;align-items:start;padding:11px 0;border-bottom:1px solid var(--hair)}
+.look svg{width:72px;height:72px;border-radius:12px;background:#8f938e}
+.look b{display:block;font-size:15px}.look span{font-size:14px;color:var(--ink2)}
+.warn{background:#2a2013;border:1px solid #5e4418;border-radius:14px;padding:11px 13px;color:#ffe3b0;font-size:14px;margin:12px 0}
+.note{background:var(--p2);border:1px solid var(--hair);border-radius:14px;padding:11px 13px;color:var(--ink2);font-size:14px;margin:12px 0}
+.known{display:grid;gap:6px;margin-top:8px}
+.known a{color:var(--focus);font-size:14px}
+.dicon{width:16px;height:16px;background:var(--brass);border:2px solid #121512;transform:rotate(45deg);border-radius:3px;box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.dicon.away{background:#bfa878}
+.toast{position:fixed;z-index:1200;left:50%;top:calc(112px + env(safe-area-inset-top));transform:translate(-50%,-6px);background:var(--ink);color:#121512;border-radius:999px;padding:9px 16px;font-weight:650;font-size:14px;box-shadow:0 14px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.klabel{background:rgba(12,15,13,.85);color:#fff;border:0;border-radius:6px;font:600 12px var(--sans);padding:2px 6px;box-shadow:none}
+.klabel::before{display:none}
+.flagicon svg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.leaflet-popup-content-wrapper{background:#171c18;color:var(--ink);border-radius:14px;border:1px solid var(--hair2)}
+.leaflet-popup-tip{background:#171c18}
+.leaflet-popup-content{font:14px/1.45 var(--sans);margin:12px 14px}
+.leaflet-popup-content a{color:var(--focus)}
+.leaflet-container a.leaflet-popup-close-button{color:#fff}
+.toggle{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;align-items:start;margin:14px 0;font-size:14px;color:var(--ink2)}
+.toggle input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--brass)}
+.menu{display:grid;gap:8px}
+.menu button,.menu a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;gap:3px 10px;padding:13px 14px;border-radius:15px;border:1px solid var(--hair);background:var(--p2);color:var(--ink);text-decoration:none;box-shadow:var(--inner)}
+.menu b{font-size:15.5px}.menu small{grid-column:1;color:var(--mute);font-size:13px}.menu em{grid-row:1/3;grid-column:2;font-style:normal;color:var(--mute);font-size:20px}
+.fine{font:500 11px var(--mono);color:var(--dim);margin-top:18px}
+
+/* ---------- inspector + panel ---------- */
+.cs{display:block;width:100%;aspect-ratio:1;border-radius:16px;box-shadow:0 0 0 1px var(--hair2),0 20px 40px -24px rgba(0,0,0,.8);background:#8d918c}
+.cscap{display:flex;justify-content:space-between;font:500 10.5px var(--mono);color:var(--dim);margin:7px 2px 0;letter-spacing:.04em}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--hair);border:1px solid var(--hair);border-radius:14px;overflow:hidden;margin:14px 0 12px}
+.facts div{background:var(--p1);padding:9px 11px}
+.facts span{display:block;font:600 9.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.facts b{display:block;font:500 14px/1.3 var(--mono);margin-top:3px}
+.lean{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;margin-bottom:8px}
+.lean i{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.lean.pro i{background:var(--flag)}.lean.con i{background:var(--cool)}
+.pc{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:6px;font-size:14px;color:var(--ink2)}
+.pc li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px}
+.pc li::before{font:700 13px var(--mono)}
+.pc.p li::before{content:"+";color:var(--flag2)}.pc.c li::before{content:"−";color:#7fb0ec}
+.voice{border:1px solid var(--hair);border-left:3px solid var(--vc);background:var(--p1);border-radius:14px;padding:12px 14px;margin:10px 0}
+.voice header{all:unset;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.voice .who{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--vc)}
+.voice .mdl{font:500 10.5px var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.voice p{margin:7px 0 0;font-size:14.5px;color:var(--ink)}
+.voice ul{margin:7px 0 0;padding-left:18px;color:var(--ink2);font-size:13.5px}
+.voice.ex{--vc:var(--flag2)}.voice.sk{--vc:#7fb0ec}.voice.jd{--vc:var(--brass2);background:linear-gradient(180deg,rgba(227,181,91,.07),transparent 70%),var(--p1)}
+.voice .wait{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13.5px;margin-top:7px}
+.voice .wait i{width:12px;height:12px;border-radius:50%;border:2px solid var(--hair2);border-top-color:var(--vc);animation:sp .9s linear infinite}
+.verdict{display:flex;align-items:center;gap:10px;margin-top:8px}
+.verdict b{font-size:18px;font-weight:800;font-stretch:108%}
+.meter{flex:1;height:6px;border-radius:3px;background:var(--p3);overflow:hidden}.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--brass),var(--brass2))}
+.check{margin-top:9px;padding:9px 11px;border-radius:10px;background:rgba(227,181,91,.08);font-size:14px;color:var(--brass2)}
+.err{color:var(--bad);font-size:14px}
+
+@media(min-width:900px){
+ .dock{left:16px;right:auto;bottom:16px;width:540px;border-radius:22px;border-width:1px}
+ .leaflet-bottom.leaflet-right{bottom:0}
+ .hud{left:auto;right:16px;bottom:24px;align-items:flex-end}
+ .side{top:calc(80px + env(safe-area-inset-top))}
+ .badge{top:calc(14px + env(safe-area-inset-top));left:auto;right:76px;justify-content:flex-end;width:auto;max-width:44vw}
+ .top{right:auto;width:min(540px,calc(100vw - 32px));left:16px}
+ .results{left:16px;right:auto;width:min(540px,calc(100vw - 32px));margin:0}
+}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="LiDAR map"></div>
+<svg class="cross" viewBox="0 0 46 46" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="M4 14V4h10M32 4h10v10M42 32v10H32M14 42H4V32" stroke="#121512" stroke-width="4"/><path d="M4 14V4h10M32 4h10v10M42 32v10H32M14 42H4V32" stroke="#fff" stroke-width="1.8"/><circle cx="23" cy="23" r="2.6" fill="#ff6a1f" stroke="#121512" stroke-width="1.5"/></g></svg>
+
+<div class="top">
+  <div class="brand glass" aria-label="Barrow"><b>Barrow</b><i id="aiDot" title="AI off"></i></div>
+  <form class="find glass" id="find" role="search"><label for="place" style="position:absolute;left:-9999px">Search a place</label><input id="place" type="search" enterkeyhint="search" placeholder="Search a place or paste lat, lon" autocomplete="off"><button aria-label="Search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button></form>
+</div>
+<div class="results glass" id="results" hidden></div>
+<div class="badge"><span id="badge" class="glass"><b>Barrow</b></span></div>
+
+<div class="side">
+  <button class="rb glass" id="bLocate" aria-label="Go to my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button class="rb glass" id="bKnown" aria-pressed="false" aria-label="Show known archaeological sites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6"/></svg></button>
+  <button class="rb glass lens" id="bInspect" aria-label="Inspect the ground under the crosshair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/><path d="M10.5 7.5v6M7.5 10.5h6" stroke-width="1.6"/></svg></button>
+  <button class="rb glass flag" id="bMark" aria-label="Mark a possible site at the crosshair"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 21V3h2v1h11l-2.5 4.5L19 13H8v8z"/></svg></button>
+</div>
+<div class="hud" aria-hidden="true"><div class="scale"><i id="scaleBar"></i><span id="scaleTxt"></span></div><div class="co" id="coord"></div></div>
+
+<div class="dock glass" id="dock">
+  <div id="viewCtl">
+    <div class="modes" role="group" aria-label="View">
+      <button class="mode" data-mode="relief"><span class="sw" style="background:linear-gradient(90deg,var(--cool) 50%,var(--warm) 50%)"></span>Relief</button>
+      <button class="mode" data-mode="sun"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg>Low sun</button>
+      <button class="mode" data-mode="multi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg>All-round</button>
+      <button class="mode" data-mode="slope"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 20 21 6v14z"/></svg>Slope</button>
+      <button class="mode" id="moreBtn" aria-pressed="false" aria-label="More view controls"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Tune</button>
+    </div>
+    <div class="tune" id="tune"></div>
+  </div>
+  <div id="scanCtl" hidden></div>
+  <div id="dowseCtl" hidden></div>
+  <nav class="tabs" aria-label="Sections">
+    <button data-panel="explore" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Explore</button>
+    <button data-panel="dowse" class="dw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 21V11M12 11 5 3M12 11l7-8"/><circle cx="12" cy="11" r="1.6" fill="currentColor"/></svg>Dowse</button>
+    <button data-panel="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Scan</button>
+    <button data-panel="finds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 21V3M6 4h12l-2.5 4.5L18 13H6"/></svg><span>Finds <span class="n" id="nFinds"></span></span></button>
+    <button data-panel="sites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3 20 12 12 21 4 12z"/><path d="M12 8v8M8 12h8"/></svg>Sites</button>
+    <button data-panel="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT" hidden>
+  <header><div><div class="eyebrow" id="shE">Barrow</div><h2 id="shT">Panel</h2></div><button class="x" id="shX" aria-label="Close">×</button></header>
+  <div class="body" id="shB"></div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<script>
+{
+
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('barrow:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('barrow:'+k,JSON.stringify(v))}catch(e){}}};
+let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2400)};
+const R=6378137,WORLD=2*Math.PI*R,HALF=WORLD/2;
+const lat2y=lat=>R*Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));
+const y2lat=y=>(2*Math.atan(Math.exp(y/R))-Math.PI/2)*180/Math.PI;
+const fmt=(n,d=5)=>Number(n).toFixed(d);
+
+/* ================= SOURCES ================= */
+/* raw = elevation numbers, drawn in the browser so every view below works.  img = shaded relief drawn by the provider. */
+const SRC=[
+ {id:'us',name:'USA',org:'USGS 3D Elevation Program',res:'1 m where flown, 10 m elsewhere',kind:'raw',get:'usgs',boxes:[[-125,24.3,-66.8,49.5],[-170,51,-129.5,71.5],[-160.6,18.8,-154.7,22.4],[-67.4,17.8,-65.2,18.6]],native:17,min:11,ts:512,slow:true,attr:'USGS 3DEP'},
+ {id:'eng',name:'England',org:'Environment Agency',res:'1 m',kind:'raw',get:'ea',boxes:[[-6.45,49.85,1.8,55.83]],native:17,min:11,ts:512,attr:'Environment Agency LiDAR, OGL v3'},
+ {id:'nl',name:'Netherlands',org:'AHN (PDOK)',res:'0.5 m',kind:'raw',get:'ahn',boxes:[[3.3,50.74,7.25,53.56]],native:18,min:12,ts:512,attr:'AHN / PDOK, CC0'},
+ {id:'jp',name:'Japan',org:'GSI 5 m elevation',res:'5 m (mostly LiDAR)',kind:'raw',get:'gsi',boxes:[[122.9,24,146,45.6]],native:15,minNative:15,min:14,ts:256,attr:'GSI Japan'},
+ {id:'fr',name:'France',org:'IGN LiDAR HD',res:'0.5 m, coverage growing',kind:'img',url:'https://data.geopf.fr/wms-r',layer:'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW',boxes:[[-5.2,42.3,8.3,49.75],[1.4,49.75,4.3,51.1]],min:10,attr:'IGN France LiDAR HD'},
+ {id:'fl',name:'Flanders (Belgium)',org:'Digitaal Vlaanderen DHMV II',res:'0.25 m',kind:'img',url:'https://geo.api.vlaanderen.be/DHMV/wms',layer:'DHMV_II_HILL_25cm',svf:'DHMV_II_SVF_25cm',boxes:[[2.53,50.68,5.92,51.51]],min:10,attr:'Digitaal Vlaanderen'},
+ {id:'nrw',name:'Germany: North Rhine-Westphalia',org:'Geobasis NRW',res:'1 m',kind:'img',url:'https://www.wms.nrw.de/geobasis/wms_nw_dgm-schummerung',layer:'nw_dgm-schummerung_pan',boxes:[[5.85,50.32,9.47,52.54]],min:10,attr:'Geobasis NRW'},
+ {id:'by',name:'Germany: Bavaria',org:'Bayerische Vermessungsverwaltung',res:'1 m',kind:'img',url:'https://geoservices.bayern.de/od/wms/dgm/v1/relief',layer:'by_relief_schraeglicht',boxes:[[8.97,47.27,13.84,50.57]],min:10,attr:'Bayerische Vermessungsverwaltung'},
+ {id:'sn',name:'Germany: Saxony',org:'GeoSN',res:'1–2 m',kind:'img',url:'https://geodienste.sachsen.de/wms_geosn_hoehe/guest',layer:'relief_standard',boxes:[[11.87,50.17,15.04,51.69]],min:10,attr:'GeoSN'},
+ {id:'at',name:'Austria',org:'basemap.at terrain shading',res:'1 m',kind:'xyz',url:'https://mapsneu.wien.gv.at/basemap/bmapgelaende/grau/google3857/{z}/{y}/{x}.jpeg',native:17,boxes:[[9.53,46.37,17.16,49.02]],min:10,attr:'basemap.at'},
+ {id:'ch',name:'Switzerland',org:'swisstopo swissALTI3D',res:'0.5 m',kind:'xyz',url:'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissalti3d-reliefschattierung/default/current/3857/{z}/{x}/{y}.png',native:18,boxes:[[5.95,45.82,10.49,47.81]],min:10,attr:'swisstopo'},
+ {id:'cz',name:'Czechia',org:'ČÚZK DMR 5G',res:'2 m',kind:'img',url:'https://ags.cuzk.cz/arcgis2/services/dmr5g/ImageServer/WMSServer',layer:'dmr5g:GrayscaleHillshade',boxes:[[12.09,48.55,18.86,51.06]],min:10,attr:'ČÚZK'},
+ {id:'pl',name:'Poland',org:'GUGiK',res:'1 m',kind:'img',url:'https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief',layer:'Raster',boxes:[[14.12,49,24.15,54.84]],min:10,attr:'GUGiK'},
+ {id:'no',name:'Norway',org:'Kartverket',res:'1 m',kind:'img',url:'https://wms.geonorge.no/skwms1/wms.hoyde-dtm-nhm-25833',layer:'NHM_DTM_25833:skyggerelieff',boxes:[[4.5,57.9,31.2,71.2]],min:10,attr:'Kartverket'},
+ {id:'lu',name:'Luxembourg',org:'Geoportail.lu',res:'0.5 m',kind:'img',url:'https://wms.geoportail.lu/opendata/service',layer:'relief',boxes:[[5.73,49.44,6.53,50.19]],min:10,attr:'Geoportail.lu'},
+ {id:'ca',name:'Canada',org:'NRCan HRDEM',res:'1–2 m where flown',kind:'img',url:'https://datacube.services.geo.ca/ows/elevation',layer:'dtm-hillshade',boxes:[[-141,48.9,-52.6,70],[-95.2,41.6,-74.4,48.9],[-74.4,45,-52.6,48.9],[-67.8,43.3,-59.6,45]],min:10,attr:'Natural Resources Canada'},
+ {id:'au',name:'Australia',org:'Geoscience Australia',res:'5 m where flown',kind:'img',url:'https://services.ga.gov.au/gis/services/DEM_LiDAR_5m_2025/MapServer/WMSServer',layer:'0',boxes:[[112.9,-43.7,153.7,-9.8]],min:10,attr:'Geoscience Australia'},
+ {id:'world',name:'Whole world',org:'Global terrain tiles',res:'3–90 m, mostly not LiDAR',kind:'raw',get:'terrarium',boxes:[[-180,-85,180,85]],native:15,min:0,ts:256,attr:'Terrain Tiles (AWS / Mapzen)'}
+];
+const S=Object.fromEntries(SRC.map(s=>[s.id,s]));
+const MISSING=[['Wales','LiDAR exists, but Wales offers it only as huge files a browser can\'t open.'],['Scotland','Its LiDAR portal serves height colours, not shading.'],['Denmark','Excellent 0.4 m LiDAR, but it needs a free login key.'],['Spain, Ireland, Sweden, Finland, New Zealand','No open shaded-relief service a browser can use yet. You see global terrain there.']];
+
+/* ================= VIEW SETTINGS ================= */
+const P=Object.assign({mode:'relief',az:315,alt:25,ex:2,rad:15,sens:.5,sat:0,labels:true},store.get('params',{}));
+const save=()=>store.set('params',P);
+const TUNE={
+ sun:[['az','Sun from',0,360,5,v=>['N','NE','E','SE','S','SW','W','NW','N'][Math.round(v/45)]+' '+v+'°'],['alt','Sun height',3,60,1,v=>v+'°'],['ex','Exaggerate',1,10,.5,v=>v+'×']],
+ multi:[['ex','Exaggerate',1,10,.5,v=>v+'×']],
+ relief:[['rad','Feature size',4,60,1,v=>v+' m'],['sens','Sensitivity',.1,3,.05,v=>v.toFixed(2)+' m'],['ex','Shading',1,10,.5,v=>v+'×']],
+ slope:[['ex','Exaggerate',1,10,.5,v=>v+'×']]
+};
+let showMore=false;
+function renderTune(){const rows=TUNE[P.mode]||[];const main=showMore?rows:rows.slice(0,1);
+ $('#tune').innerHTML=main.map(([k,l,a,b,st,f])=>`<label for="r-${k}">${l}</label><input id="r-${k}" type="range" min="${a}" max="${b}" step="${st}" value="${P[k]}" data-k="${k}"><output id="o-${k}">${esc(f(+P[k]))}</output>`).join('')
+  +(showMore?`<label for="r-sat">Satellite</label><input id="r-sat" type="range" min="0" max="100" step="5" value="${P.sat}" data-k="sat"><output id="o-sat">${P.sat}%</output><span>Place names</span><span><button class="chip" id="lblBtn" aria-pressed="${P.labels}" style="min-height:36px">${P.labels?'On':'Off'}</button></span><span></span>`:'');
+ $$('.mode[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===P.mode));$('#moreBtn').setAttribute('aria-pressed',showMore);sizeDock()}
+function sizeDock(){requestAnimationFrame(()=>document.documentElement.style.setProperty('--dockH',$('#dock').offsetHeight+'px'))}
+
+/* ================= MAP ================= */
+const v0=store.get('view',{lat:41.585,lon:-71.85,z:15});
+const hv=location.hash.match(/^#(\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)/);
+const map=L.map('map',{zoomControl:false,minZoom:2,maxZoom:20,worldCopyJump:true,attributionControl:true}).setView(hv?[+hv[2],+hv[3]]:[v0.lat,v0.lon],hv?+hv[1]:v0.z);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+[['world',200],['lidar',250],['raw',260],['sat',300],['labels',350]].forEach(([n,z])=>{map.createPane(n).style.zIndex=z});
+map.getPane('labels').style.pointerEvents='none';map.getPane('sat').style.pointerEvents='none';
+const satLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'sat',maxNativeZoom:19,maxZoom:20,attribution:'Imagery Esri, Maxar, Earthstar'});
+const labelLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'labels',maxNativeZoom:19,maxZoom:20,opacity:.9});
+
+/* ---------- elevation loaders ---------- */
+const BUF=32;
+function tileBox(coords,ts){const span=WORLD/Math.pow(2,coords.z)*(ts/256);const x0=-HALF+coords.x*span,y1=HALF-coords.y*span;return{x0,x1:x0+span,y0:y1-span,y1,mpp:span/ts}}
+async function tiffToRaster(buf){const t=await GeoTIFF.fromArrayBuffer(buf);const im=await t.getImage();const r=await im.readRasters({interleave:true});const W=im.getWidth(),H=im.getHeight();const nd=im.getGDALNoData();
+ const d=new Float32Array(W*H);for(let i=0;i<d.length;i++){const v=r[i];d[i]=(v==null||!isFinite(v)||v<=-9990||v>1e5||(nd!=null&&v===nd))?NaN:v}return{d,W,H}}
+async function fetchBuf(url,sig){const r=await fetch(url,{signal:sig});if(!r.ok)throw new Error(r.status);const ct=r.headers.get('content-type')||'';if(!/tiff|octet/.test(ct))throw new Error('not a tiff');return r.arrayBuffer()}
+function loadImg(url){return new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>ok(im);im.onerror=()=>no(new Error('img'));im.src=url})}
+const LOAD={
+ async usgs(c,ts){const b=tileBox(c,ts),m=b.mpp*BUF,n=ts+2*BUF;const u=`https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=${b.x0-m},${b.y0-m},${b.x1+m},${b.y1+m}&bboxSR=3857&imageSR=3857&size=${n},${n}&format=tiff&pixelType=F32&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image`;return{...await tiffToRaster(await fetchBuf(u)),B:BUF,b}},
+ async ea(c,ts){const b=tileBox(c,ts),m=b.mpp*BUF,n=ts+2*BUF,C='http://www.opengis.net/def/crs/EPSG/0/3857';const u=`https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m&FORMAT=image/tiff&SUBSETTINGCRS=${C}&OUTPUTCRS=${C}&SUBSET=X(${b.x0-m},${b.x1+m})&SUBSET=Y(${b.y0-m},${b.y1+m})&SCALESIZE=i(${n}),j(${n})`;return{...await tiffToRaster(await fetchBuf(u)),B:BUF,b}},
+ async ahn(c,ts){const b=tileBox(c,ts),m=b.mpp*BUF,n=ts+2*BUF,C='http://www.opengis.net/def/crs/EPSG/0/3857';const u=`https://service.pdok.nl/rws/ahn/wcs/v1_0?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=dtm_05m&FORMAT=image/tiff&SUBSETTINGCRS=${C}&OUTPUTCRS=${C}&SUBSET=x(${b.x0-m},${b.x1+m})&SUBSET=y(${b.y0-m},${b.y1+m})&SCALESIZE=x(${n}),y(${n})`;return{...await tiffToRaster(await fetchBuf(u)),B:BUF,b}},
+ async terrarium(c){const im=await loadImg(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${c.z}/${c.x}/${c.y}.png`);const px=pixels(im);const d=new Float32Array(256*256);for(let i=0;i<d.length;i++){const k=i*4;d[i]=px[k]*256+px[k+1]+px[k+2]/256-32768}return{d,W:256,H:256,B:0,b:tileBox(c,256)}},
+ async gsi(c){const im=await loadImg(`https://cyberjapandata.gsi.go.jp/xyz/dem5a_png/${c.z}/${c.x}/${c.y}.png`);const px=pixels(im);const d=new Float32Array(256*256);for(let i=0;i<d.length;i++){const k=i*4,x=px[k]*65536+px[k+1]*256+px[k+2];d[i]=x===8388608?NaN:(x<8388608?x:x-16777216)*.01}return{d,W:256,H:256,B:0,b:tileBox(c,256)}}
+};
+function pixels(im){const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);return g.getImageData(0,0,im.width,im.height).data}
+
+/* ---------- the archaeology renderer ---------- */
+function paint(cv,raw,Q=P){const {d,W,H,B,b}=raw;const w=W-2*B,h=H-2*B;const g=cv.getContext('2d');const out=g.createImageData(w,h);const o=out.data;
+ const lat=y2lat((b.y0+b.y1)/2);
+ const ex=+Q.ex*Math.max(1,Math.sqrt(b.mpp*Math.cos(lat*Math.PI/180)/5));let mode=Q.mode;if(mode==='relief'&&Q.rad/(b.mpp*Math.cos(lat*Math.PI/180))<1.5)mode='multi';const at=(x,y)=>{x=x<0?0:x>=W?W-1:x;y=y<0?0:y>=H?H-1:y;return d[y*W+x]};
+ const rad=Math.max(1,Math.round(Q.rad/ (b.mpp*Math.cos(lat*Math.PI/180))));
+ let I=null,Nn=null;if(mode==='relief'){I=new Float64Array((W+1)*(H+1));Nn=new Uint32Array((W+1)*(H+1));for(let y=0;y<H;y++){let s=0,n=0;for(let x=0;x<W;x++){const v=d[y*W+x];if(v===v){s+=v;n++}const k=(y+1)*(W+1)+x+1;I[k]=I[k-W-1]+s;Nn[k]=Nn[k-W-1]+n}}}
+ const dd=b.mpp*Math.cos(lat*Math.PI/180);
+ const dirs=mode==='multi'||mode==='relief'?[0,60,120,180,240,300].map(a=>lite(a,mode==='relief'?40:35)):[lite(+Q.az,+Q.alt)];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=x+B,Y=y+B,z=d[Y*W+X],k=(y*w+x)*4;if(z!==z){o[k+3]=0;continue}
+  const n=(xx,yy)=>{const v=at(xx,yy);return v===v?v:z};
+  const a=n(X-1,Y-1),bb=n(X,Y-1),c=n(X+1,Y-1),dv=n(X-1,Y),f=n(X+1,Y),gg=n(X-1,Y+1),hh=n(X,Y+1),ii=n(X+1,Y+1);
+  const gx=((c+2*f+ii)-(a+2*dv+gg))/(8*dd)*ex,gy=((gg+2*hh+ii)-(a+2*bb+c))/(8*dd)*ex;
+  const nl=1/Math.sqrt(gx*gx+gy*gy+1),nx=-gx*nl,ny=gy*nl,nz=nl;let v;
+  if(mode==='slope'){v=1-Math.min(1,Math.acos(nz)/(Math.PI/3));v=Math.pow(v,1.6);o[k]=o[k+1]=o[k+2]=40+v*215}
+  else{let s=0;for(const L of dirs){const q=nx*L[0]+ny*L[1]+nz*L[2];s+=q>0?q:0}s/=dirs.length;
+   if(mode==='sun'){v=Math.pow(s,.9);o[k]=o[k+1]=o[k+2]=Math.min(255,20+v*250)}
+   else if(mode==='multi'){v=Math.pow(s/Math.max(.001,dirs[0][2]),1.2);o[k]=o[k+1]=o[k+2]=Math.max(0,Math.min(255,v*215))}
+   else{const x0=Math.max(0,X-rad),x1=Math.min(W,X+rad+1),y0=Math.max(0,Y-rad),y1=Math.min(H,Y+rad+1);const W1=W+1;
+    const sum=I[y1*W1+x1]-I[y0*W1+x1]-I[y1*W1+x0]+I[y0*W1+x0],cnt=Nn[y1*W1+x1]-Nn[y0*W1+x1]-Nn[y1*W1+x0]+Nn[y0*W1+x0];
+    let t=cnt?(z-sum/cnt)/Q.sens:0;t=t>1?1:t<-1?-1:t;const base=Math.max(0,Math.min(255,Math.pow(s/Math.max(.001,dirs[0][2]),1.1)*200+20));const m=Math.abs(t)*.88;
+    const col=t>0?[228,87,46]:[47,111,191];o[k]=base*(1-m)+col[0]*m;o[k+1]=base*(1-m)+col[1]*m;o[k+2]=base*(1-m)+col[2]*m}}
+  o[k+3]=255}
+ if(cv.width!==w){cv.width=w;cv.height=h}g.putImageData(out,0,0)}
+function lite(az,alt){const A=az*Math.PI/180,E=alt*Math.PI/180;return[Math.sin(A)*Math.cos(E),Math.cos(A)*Math.cos(E),Math.sin(E)]}
+
+/* ---------- layers ---------- */
+let pending=0;const busy=d=>{pending=Math.max(0,pending+d);badge()};
+const inBoxes=(s,w,so,e,n)=>s.boxes.some(([a,b2,c,d2])=>!(e<a||w>c||n<b2||so>d2));
+const RawLayer=L.GridLayer.extend({
+ createTile(coords,done){const s=this.options.src,ts=s.ts,cv=document.createElement('canvas');cv.width=ts;cv.height=ts;
+  const span=WORLD/Math.pow(2,coords.z)*(ts/256),x0=-HALF+coords.x*span,y1=HALF-coords.y*span;
+  const w=(x0/HALF)*180,e=((x0+span)/HALF)*180,n=y2lat(y1),so=y2lat(y1-span);
+  if(!inBoxes(s,w,so,e,n)){setTimeout(()=>done(null,cv));return cv}
+  busy(1);LOAD[s.get](coords,ts).then(raw=>{cv._raw=raw;paint(cv,raw);cv.style.width=cv.style.height=ts+'px';busy(-1);done(null,cv)}).catch(err=>{busy(-1);done(null,cv)});return cv},
+ repaint(){for(const k in this._tiles){const t=this._tiles[k].el;if(t._raw)paint(t,t._raw)}}
+});
+const layers={};
+function makeLayer(s){if(s.kind==='raw')return new RawLayer({src:s,tileSize:s.ts,pane:s.id==='world'?'world':'raw',maxNativeZoom:s.native,minNativeZoom:s.minNative||0,minZoom:s.min,maxZoom:20,attribution:s.attr,keepBuffer:1,updateWhenZooming:false});
+ const bounds=L.latLngBounds(s.boxes.map(([a,b,c,d])=>[[b,a],[d,c]]).flat());
+ let l;if(s.kind==='xyz')l=L.tileLayer(s.url,{pane:'lidar',maxNativeZoom:s.native,maxZoom:20,minZoom:s.min,bounds,attribution:s.attr});
+ else l=L.tileLayer.wms(s.url,{layers:P.mode==='relief'&&s.svf?s.svf:s.layer,format:'image/png',transparent:true,version:'1.3.0',pane:'lidar',maxZoom:20,minZoom:s.min,bounds,attribution:s.attr,styles:''});
+ l.on('tileloadstart',()=>busy(1)).on('tileload tileerror',()=>busy(-1));return l}
+function activeIds(){const z=map.getZoom(),bd=map.getBounds(),w=bd.getWest(),e=bd.getEast(),so=bd.getSouth(),n=bd.getNorth();return SRC.filter(s=>z>=s.min&&inBoxes(s,w,so,e,n)).map(s=>s.id)}
+function updateLayers(){const want=new Set(activeIds());for(const s of SRC){const on=!!layers[s.id];if(want.has(s.id)&&!on){layers[s.id]=makeLayer(s);layers[s.id].addTo(map)}else if(!want.has(s.id)&&on){map.removeLayer(layers[s.id]);delete layers[s.id];pending=0}}badge()}
+const area=s=>Math.min(...s.boxes.map(([a,b,c,d])=>(c-a)*(d-b)));
+function here(){const c=map.getCenter();return SRC.filter(s=>s.id!=='world'&&layers[s.id]&&s.boxes.some(([a,b,cc,d])=>c.lng>=a&&c.lng<=cc&&c.lat>=b&&c.lat<=d)).sort((x,y)=>area(x)-area(y))}
+var badgeNote='';
+function badge(){const h=here(),z=map.getZoom();let t;if(badgeNote){$('#badge').innerHTML='<span class="spin" aria-hidden="true"></span><b>'+esc(badgeNote)+'</b>';return}
+ if(!h.length){const any=SRC.some(s=>s.id!=='world'&&inBoxes(s,map.getCenter().lng,map.getCenter().lat,map.getCenter().lng,map.getCenter().lat)&&z<s.min);t=any?'<b>Zoom in</b> <i>for LiDAR here</i>':'<b>Global terrain</b> <i>no open LiDAR here</i>'}
+ else{const s=h[0];t=`<b>${esc(s.name)} LiDAR</b> <i>${esc(s.res.split(',')[0])}${s.kind==='raw'?' · all views':' · provider shading'}</i>`}
+ $('#badge').innerHTML=(pending>0?'<span class="spin" aria-hidden="true"></span>':'')+t+(pending>0&&h.some(s=>s.slow)?' <i>· US data takes ~15 s</i>':'')}
+function repaintAll(){for(const id in layers){const l=layers[id];if(l.repaint)l.repaint();else if(S[id].svf){l.setParams({layers:P.mode==='relief'?S[id].svf:S[id].layer})}}}
+function setSat(){if(+P.sat>0){satLayer.setOpacity(P.sat/100);if(!map.hasLayer(satLayer))satLayer.addTo(map)}else if(map.hasLayer(satLayer))map.removeLayer(satLayer)}
+function setLabels(){const z=map.getZoom();const want=P.labels&&z<15;if(want&&!map.hasLayer(labelLayer))labelLayer.addTo(map);if(!want&&map.hasLayer(labelLayer))map.removeLayer(labelLayer)}
+
+let repT;function schedRepaint(){clearTimeout(repT);repT=setTimeout(repaintAll,60)}
+map.on('moveend zoomend',()=>{updateLayers();setLabels();const c=map.getCenter(),z=map.getZoom();store.set('view',{lat:c.lat,lon:c.lng,z});try{history.replaceState(null,'',`#${z}/${fmt(c.lat)}/${fmt(c.lng)}`)}catch(e){}if(known.on)loadKnown()});
+
+/* ================= FINDS ================= */
+const TYPES=['Mound or barrow','Ring or enclosure','Square or foundation','Cellar hole','Road or causeway','Bank or ditch','Field system','Platform','Pit or hollow','Something else'];
+const CONF=['Maybe','Likely','Very likely'];
+let finds=store.get('finds',[]);const fLayer=L.layerGroup().addTo(map);
+const flagIcon=L.divIcon({className:'flagicon',iconSize:[28,34],iconAnchor:[5,33],html:'<svg width="28" height="34" viewBox="0 0 28 34"><path d="M5 33V3" stroke="#161a17" stroke-width="3"/><path d="M6 3h18l-4.5 6L24 15H6z" fill="#ff6b1a" stroke="#161a17" stroke-width="1.5"/></svg>'});
+function drawFinds(){fLayer.clearLayers();finds.forEach(f=>L.marker([f.lat,f.lon],{icon:flagIcon,keyboard:false}).bindPopup(`<b>${esc(f.type)}</b><br>${esc(CONF[f.conf]||'')}${f.note?'<br>'+esc(f.note):''}<br><a href="#" data-openfind="${f.id}">Open in Finds</a>`).addTo(fLayer));const n=$('#nFinds');n.textContent=finds.length?'· '+finds.length:''}
+function saveFinds(){store.set('finds',finds);drawFinds()}
+function country(lat,lon){return SRC.filter(s=>s.id!=='world'&&s.boxes.some(([a,b,c,d])=>lon>=a&&lon<=c&&lat>=b&&lat<=d)).map(s=>s.id)}
+function links(f){const L2=[[`https://www.google.com/maps/@${f.lat},${f.lon},350m/data=!3m1!1e3`,'Satellite'],[`https://www.openstreetmap.org/?mlat=${f.lat}&mlon=${f.lon}#map=17/${f.lat}/${f.lon}`,'Street map']];const c=country(f.lat,f.lon);
+ if(c.includes('us'))L2.push([`https://ngmdb.usgs.gov/topoview/viewer/#16/${f.lat}/${f.lon}`,'Old USGS maps']);if(c.includes('eng'))L2.push([`https://maps.nls.uk/geo/explore/#zoom=16&lat=${f.lat}&lon=${f.lon}&layers=6&b=1`,'Old OS maps']);return L2}
+
+/* ================= KNOWN SITES ================= */
+const known={on:false,layer:L.layerGroup().addTo(map),cache:new Map(),t:null};
+function loadKnown(){clearTimeout(known.t);known.t=setTimeout(async()=>{if(!known.on)return;const z=map.getZoom();if(z<12){known.layer.clearLayers();toast('Zoom in to see known sites');return}
+ const b=map.getBounds().pad(.1),key=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(v=>v.toFixed(2)).join(',');
+ if(known.cache.has(key))return showKnown(known.cache.get(key),true);
+ const q=`SELECT ?item ?itemLabel ?coord WHERE { SERVICE wikibase:box { ?item wdt:P625 ?coord . bd:serviceParam wikibase:cornerSouthWest "Point(${b.getWest()} ${b.getSouth()})"^^geo:wktLiteral . bd:serviceParam wikibase:cornerNorthEast "Point(${b.getEast()} ${b.getNorth()})"^^geo:wktLiteral . } ?item wdt:P31/wdt:P279* wd:Q839954 . SERVICE wikibase:label { bd:serviceParam wikibase:language "en,fr,de,nl,ja,es,cs,pl,no". } } LIMIT 300`;
+ const out=[];busy(2);let left=2;const fin=()=>{if(--left===0){known.cache.set(key,out);toast(out.length?`${out.length} known sites in view`:'No recorded sites in view')}};
+ const wd=(async()=>{try{const r=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{headers:{Accept:'application/sparql-results+json'}});const j=await r.json();for(const x of j.results.bindings){const m=x.coord.value.match(/Point\(([-\d.eE]+) ([-\d.eE]+)\)/);if(m)out.push({lat:+m[2],lon:+m[1],name:x.itemLabel.value,url:x.item.value})}}catch(e){}busy(-1);if(known.on)showKnown(out);fin()})();
+ const op=(async()=>{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),15000);try{const oq=`[out:json][timeout:15];nwr["historic"~"^(archaeological_site|tumulus|ruins|hillfort|fort)$"](${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()});out center 300;`;const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(oq),{signal:ac.signal});const j=await r.json();for(const e of j.elements||[]){const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon;if(la!=null)out.push({lat:la,lon:lo,name:(e.tags&&(e.tags.name||e.tags['site_type']||e.tags.historic))||'Archaeological site',url:`https://www.openstreetmap.org/${e.type}/${e.id}`})}}catch(e){}clearTimeout(tm);busy(-1);if(known.on)showKnown(out);fin()})();
+ },700)}
+function showKnown(list,announce){known.layer.clearLayers();list.forEach(k=>L.circleMarker([k.lat,k.lon],{radius:6,color:'#161a17',weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip(esc(k.name),{className:'klabel',direction:'top',offset:[0,-6]}).bindPopup(`<b>${esc(k.name)}</b><br><a href="${esc(k.url)}" target="_blank" rel="noopener">Record ↗</a>`).addTo(known.layer));if(announce)toast(list.length?`${list.length} known sites in view`:'No recorded sites in view')}
+async function knownNear(lat,lon){const q=`SELECT ?item ?itemLabel ?dist WHERE { SERVICE wikibase:around { ?item wdt:P625 ?c . bd:serviceParam wikibase:center "Point(${lon} ${lat})"^^geo:wktLiteral . bd:serviceParam wikibase:radius "0.6" . bd:serviceParam wikibase:distance ?dist . } ?item wdt:P31/wdt:P279* wd:Q839954 . SERVICE wikibase:label { bd:serviceParam wikibase:language "en,fr,de,nl,ja". } } ORDER BY ?dist LIMIT 8`;
+ const r=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{headers:{Accept:'application/sparql-results+json'}});const j=await r.json();return j.results.bindings.map(x=>({name:x.itemLabel.value,url:x.item.value,m:Math.round(+x.dist.value*1000)}))}
+
+/* ================= SHEETS ================= */
+let panel='explore';
+function openSheet(title,html,eye){$('#shE').textContent=eye||'Barrow';$('#shT').textContent=title;$('#shB').innerHTML=html;$('#scrim').hidden=false;$('#sheet').hidden=false;$('#shB').scrollTop=0}
+function closeSheet(){$('#scrim').hidden=true;$('#sheet').hidden=true;setTab(scan.on?'scan':dowse.on?'dowse':'explore')}
+function setTab(t){panel=t;$$('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.panel===t))}
+
+let draft=null;
+function markForm(lat,lon){draft={lat,lon,type:TYPES[0],conf:0,note:''};
+ openSheet('Mark a possible site',`<p>${fmt(lat)}, ${fmt(lon)}. Saved on this phone only.</p><h3>What does it look like?</h3><div class="chips" id="fType">${TYPES.map((t,i)=>`<button class="chip" data-ftype="${i}" aria-pressed="${i===0}">${esc(t)}</button>`).join('')}</div>
+ <h3>How sure are you?</h3><div class="chips" id="fConf">${CONF.map((t,i)=>`<button class="chip" data-fconf="${i}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>
+ <h3>Notes</h3><label for="fNote" style="position:absolute;left:-9999px">Notes</label><textarea id="fNote" placeholder="Size, shape, which view showed it best…"></textarea>
+ <div class="row" style="margin-top:14px"><button class="btn flag" id="fSave">Save find</button><button class="btn ghost" id="fCancel">Cancel</button></div>`)}
+function findsHtml(){if(!finds.length)return`<p>No finds yet. Line up the crosshair on anything odd and tap the orange flag, or press and hold on the map.</p>`;
+ return `<div class="row" style="margin-bottom:12px"><button class="btn small" data-export="geojson">GeoJSON</button><button class="btn small" data-export="kml">Google Earth (KML)</button><button class="btn small" data-export="csv">Spreadsheet (CSV)</button></div><div class="list">${finds.map(f=>`<div class="item" id="find-${f.id}"><h4><span class="pin"></span>${esc(f.type)}</h4><div class="meta">${esc(CONF[f.conf]||'')} · ${new Date(f.at).toLocaleDateString()} · ${fmt(f.lat)}, ${fmt(f.lon)}${f.src?' · '+esc(f.src):''}</div>${f.note?`<p>${esc(f.note)}</p>`:''}${f.ai&&f.ai.check?`<p class="hint"><b>Settle it:</b> ${esc(f.ai.check)}</p>`:''}
+ <div class="row"><button class="btn" data-goto="${f.id}">Go</button><button class="btn brass" data-inspect="${f.id}">✦ Inspect</button><button class="btn" data-near="${f.id}">Already known?</button>${links(f).map(([u,t])=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${t} ↗</a>`).join('')}<button class="btn" data-del="${f.id}">Delete</button></div><div class="known" id="near-${f.id}"></div></div>`).join('')}</div>`}
+function exportFinds(kind){let txt,mime,ext;
+ if(kind==='geojson'){txt=JSON.stringify({type:'FeatureCollection',features:finds.map(f=>({type:'Feature',geometry:{type:'Point',coordinates:[f.lon,f.lat]},properties:{type:f.type,confidence:CONF[f.conf],note:f.note,source:f.src,date:new Date(f.at).toISOString()}}))},null,1);mime='application/geo+json';ext='geojson'}
+ else if(kind==='kml'){txt=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Barrow finds</name>${finds.map(f=>`<Placemark><name>${esc(f.type)}</name><description>${esc(CONF[f.conf]+(f.note?' · '+f.note:''))}</description><Point><coordinates>${f.lon},${f.lat}</coordinates></Point></Placemark>`).join('')}</Document></kml>`;mime='application/vnd.google-earth.kml+xml';ext='kml'}
+ else{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';txt='type,confidence,latitude,longitude,note,source,date\n'+finds.map(f=>[f.type,CONF[f.conf],f.lat,f.lon,f.note,f.src,new Date(f.at).toISOString()].map(q).join(',')).join('\n');mime='text/csv';ext='csv'}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:mime}));a.download='barrow-finds.'+ext;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Downloaded')}catch(e){navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast('Copied'))}}
+
+const LOOK=[
+ ['Mound or barrow','Round bump 10–40 m across. In Relief view a warm disc, often with a cool ring (the ditch) around it.','<circle cx="36" cy="36" r="16" fill="#e4572e" opacity=".8"/><circle cx="36" cy="36" r="22" fill="none" stroke="#2f6fbf" stroke-width="5" opacity=".8"/>'],
+ ['Ring ditch or enclosure','A circle, oval or square of bank and ditch. Hillforts have two or three rings following a hilltop.','<rect x="14" y="14" width="44" height="44" rx="6" fill="none" stroke="#e4572e" stroke-width="5"/><rect x="21" y="21" width="30" height="30" rx="4" fill="none" stroke="#2f6fbf" stroke-width="4"/>'],
+ ['Old road','Dead-straight raised strip with ditches each side (Roman roads), or a sunken holloway worn by centuries of feet.','<path d="M6 60 66 14" stroke="#e4572e" stroke-width="8"/><path d="M2 54 60 9M12 66 70 21" stroke="#2f6fbf" stroke-width="3"/>'],
+ ['Cellar hole and stone walls','New England: a square pit 4–10 m wide beside thin straight walls running through the woods. An abandoned farm.','<path d="M4 20h64M30 4v64" stroke="#e4572e" stroke-width="3"/><rect x="40" y="34" width="16" height="16" fill="#2f6fbf"/>'],
+ ['Charcoal hearth','Flat round platform 8–15 m wide cut into a slope. Very common in Connecticut and Pennsylvania woods: a real historic site, but a common one.','<ellipse cx="36" cy="40" rx="18" ry="12" fill="#9aa09a" stroke="#e4572e" stroke-width="3"/><path d="M14 30q22-14 44 0" stroke="#2f6fbf" stroke-width="4" fill="none"/>'],
+ ['Field system','A grid of low banks, like a waffle (Celtic fields) or long parallel stripes (medieval ridge and furrow, which is common, not a find).','<path d="M6 6h60v60H6zM26 6v60M46 6v60M6 26h60M6 46h60" stroke="#e4572e" stroke-width="3" fill="none"/>']
+];
+const FALSE='Things that fool people: modern drainage ditches, tyre tracks, bomb craters, tree-throw pits, quarries, and straight stripes where two LiDAR flights meet.';
+const PRACTICE=[['Monks Mound, Cahokia','Illinois, USA',38.6604,-90.062,17],['Serpent Mound','Ohio, USA',39.0254,-83.4303,17],['Newark Octagon Earthworks','Ohio, USA',40.0536,-82.4464,16],['Poverty Point','Louisiana, USA',32.6358,-91.4075,16],['Pachaug State Forest stone walls','Connecticut, USA',41.585,-71.85,16],['Maiden Castle hillfort','Dorset, England',50.6947,-2.4669,16],['Avebury henge','Wiltshire, England',51.4286,-1.8544,16],['Old Sarum','Wiltshire, England',51.093,-1.8044,17],['Hadrian\'s Wall at Housesteads','Northumberland, England',55.013,-2.331,16],['Hunneschans ring fort','Uddel, Netherlands',52.2468,5.7642,17],['Carnuntum Roman city','Lower Austria',48.112,16.86,16],['Daisen Kofun keyhole tomb','Sakai, Japan',34.564,135.4878,16],['Buckland Rings hillfort','Hampshire, England',50.7699,-1.5547,17],['Ermelo-Leuvenum Roman camp','Veluwe, Netherlands',52.2845,5.69,16]];
+
+
+/* ================= DISCOVERIES MADE WITH LIDAR =================
+   [name, place, year, what LiDAR showed, lat, lon, zoom, best view, exact spot?, link] */
+const DISC=[
+ ['Lost Roman road, Ribchester to Lancaster','Lancashire, England','2016','A retired road engineer used the Environment Agency\'s free LiDAR to trace 17 km of Roman road nobody had mapped, running via Longridge and Inglewhite.',53.843,-2.645,14,'relief',0,'https://www.gov.uk/government/news/lasers-reveal-lost-roman-roads'],
+ ['Bodbury Ring, six times bigger','Long Mynd, Shropshire, England','2024','The small ring turned out to be one corner of a hillfort that once enclosed the whole ridgetop.',52.5481,-2.8197,16,'sun',1,'https://www.nationaltrust.org.uk/visit/shropshire-staffordshire/carding-mill-valley-on-the-long-mynd/bodbury-ring-hillfort-discovered-to-be-six-times-larger-than-originally-thought'],
+ ['Bodmin Moor\'s hidden landscape','Cornwall, England','2020','Exeter archaeologists working through the LiDAR found dozens of new prehistoric sites and many unrecorded medieval farmsteads.',50.5625,-4.6132,15,'relief',0,'https://www.rnz.co.nz/news/world/422587/britain-s-newly-discovered-ancient-sites'],
+ ['Anglo-Saxon island at Little Carlton','Lincolnshire, England','2016','LiDAR showed a low island in former marshland, home to a wealthy settlement of about AD 680–850 where writing styluses turned up.',53.347,0.1006,15,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Roman camp beyond the frontier, Hoog Buurlo','Veluwe, Netherlands','2025','A student\'s route model plus LiDAR found a 9-hectare Roman marching camp north of the empire\'s border. Look just east of the crosshair.',52.1784,5.8458,15,'relief',0,'https://www.uu.nl/en/news/roman-army-camp-found-beyond-roman-empires-northern-frontier'],
+ ['Roman camp in the woods, Ermelo','Veluwe, Netherlands','2020','Spotted in LiDAR by Wouter Verschoof-van der Vaart. A dig then found a Roman brooch and pottery in the bank.',52.2835,5.6321,16,'relief',1,'https://universiteitleiden.nl/en/news/2020/09/archaeologists-find-roman-camp-near-ermelo'],
+ ['Augustan marching camp, Bielefeld-Sennestadt','North Rhine-Westphalia, Germany','2017','A Dutch volunteer combing the free laser scans found a Roman camp from the time of Augustus beside the Menkhauser Bach.',51.9523,8.6394,15,'relief',0,'https://wissenschaft.de/artikel/roemerlager-in-bielefeld-entdeckt'],
+ ['Roman training grounds, Kottenforst','Near Bonn, Germany','2020s','LiDAR added many unknown Roman practice camps to the known ones, making this the largest surviving Roman training ground.',50.661,7.0836,15,'relief',0,'https://journals.ub.uni-heidelberg.de/index.php/air/article/view/90994/85715'],
+ ['Gallo-Roman fields under Haye Forest','Near Nancy, France','2007','France\'s first archaeological LiDAR survey found Roman-era field banks and farms preserved under the trees.',48.665,6.075,15,'relief',0,'https://core.ac.uk/download/224051897.pdf'],
+ ['WWI craters and trenches, Hill 60','Ypres, Belgium','2010s','Flanders\' 25 cm LiDAR shows shell craters, trench lines and mine craters from the First World War.',50.8242,2.93,17,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['1830s army camps, Oirschot heath','Noord-Brabant, Netherlands','2010s','LiDAR picked out tent rows, earthworks and a command post from the Belgian–Dutch separation war.',51.4814,5.3245,15,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Fort Anne','Annapolis Royal, Nova Scotia','2010s','LiDAR and old maps helped reconstruct the star fort as it stood around 1706.',44.7411,-65.5189,17,'multi',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Cahokia palisades and mounds','Illinois, USA','2010s','LiDAR traced palisade lines, a house on top of a mound and the true shapes of other mounds around Monks Mound.',38.6604,-90.062,16,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Lost colonial New England','Pachaug State Forest, Connecticut','2014','UConn researchers found farmsteads, roads, dams and stone walls abandoned under the forest.',41.585,-71.85,16,'relief',0,'https://www.nationalgeographic.com/adventure/article/140103-new-england-archaeology-lidar-science'],
+ ['Hopeton Earthworks','Ohio, USA','2012','Plowed almost flat, the Hopewell great circle and square reappear in the LiDAR.',39.3837,-82.9782,16,'relief',1,'https://www.nps.gov/hocu/learn/historyculture/hopeton-earthworks.htm'],
+ ['Great Hopewell Road','Newark, Ohio, USA','2010s','LiDAR adds evidence for a 2,000-year-old walled road thought to run 60 miles from Newark to Chillicothe.',40.029,-82.458,15,'relief',0,'https://en.wikipedia.org/wiki/Great_Hopewell_Road'],
+ ['Raleigh Island shell rings','Gulf Coast, Florida','2019','Drone LiDAR revealed 37 rings of oyster shell up to 4 m tall: a bead-making village of AD 900–1200. The public LiDAR here is coarser, so look for the rings on the island\'s west end.',29.2247,-83.0662,16,'sun',0,'https://pmc.ncbi.nlm.nih.gov/articles/PMC6876196'],
+ ['Valeriana','Campeche, Mexico','2024','Found in an old environmental LiDAR survey: a dense Maya city with pyramids and a ballcourt, a 15-minute walk from a highway.',18.9025,-89.3175,15,'relief',1,'https://en.wikipedia.org/wiki/Valeriana_(archaeological_site)'],
+ ['Ocomtún','Campeche, Mexico','2023','A Maya city with pyramids, plazas and a ballcourt, hidden in the Balamkú reserve.',18.8381,-89.874,15,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Aguada Fénix','Tabasco, Mexico','2020','A ceremonial platform 1.4 km long and about 3,000 years old, the largest early Maya monument known.',17.8,-91.15,14,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Mirador–Calakmul Basin','Petén, Guatemala','2022','Around 1,000 settlements joined by raised causeways, with pyramids, ballcourts and reservoirs.',17.755,-89.9204,13,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Tikal\'s Teotihuacan compound','Petén, Guatemala','2021','What looked like natural hills is a scaled-down copy of a citadel in Teotihuacan, Mexico, about AD 250.',17.2221,-89.6236,15,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Caracol','Cayo, Belize','2009','The pioneering Maya LiDAR survey: a vast city of causeways, terraces and houses around Belize\'s tallest ancient building.',16.7639,-89.1176,14,'relief',1,'https://discovermagazine.com/the-sciences/from-ruins-to-ancient-farming-lidar-technology-helps-reveal-ancient'],
+ ['San Lorenzo','Veracruz, Mexico','2021','The Olmec capital: a central rectangular plaza and more than 400 surrounding structures.',17.7333,-94.8,15,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Izapa\'s kingdom','Chiapas, Mexico','2018','41 settlements within about 22 km of the ancient city, some apparently built for defence.',14.9234,-92.1798,13,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Angamuco','Michoacán, Mexico','2018','A Purépecha city with tens of thousands of building foundations spread across a lava field.',19.584,-101.4949,15,'relief',1,'https://www.wikidata.org/wiki/Q49165512'],
+ ['Greater Angkor','Siem Reap, Cambodia','2015','The biggest archaeological LiDAR project of its decade: neighbourhoods, roads, canals and dams around the temples.',13.4125,103.8667,14,'relief',0,'https://archaeology.org/issues/january-february-2021/collection/cambodia-angkor-scanning/top-10-discoveries-of-the-decade/'],
+ ['Mahendraparvata','Phnom Kulen, Cambodia','2013','A lost Khmer city on a forested plateau, older than Angkor Wat.',13.6128,104.1125,14,'relief',0,'https://www.wikidata.org/wiki/Q13473659'],
+ ['Casarabe culture towns','Llanos de Mojos, Bolivia','2022','Amazonian towns with platforms, raised causeways, canals and reservoirs, built about AD 500–1400.',-14.8707,-64.48,14,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Upano Valley cities','Morona Santiago, Ecuador','2024','More than 6,000 earthen mounds and long straight roads: Amazon cities over 2,000 years old.',-2.31,-78.12,12,'relief',0,'https://blog.historicaerials.com/?p=295'],
+ ['Tugunbulak','Uzbekistan','2024','A medieval Silk Road city 2,000 m up in the mountains, mapped by drone LiDAR.',39.7032,68.2657,15,'relief',1,'https://www.wikidata.org/wiki/Q130708103'],
+ ['Borgring','Zealand, Denmark','2014','A Viking ring fortress from the reign of Harald Bluetooth, about AD 975.',55.4697,12.1219,16,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Antonine Wall','Central Scotland','2010s','Previously undetected stretches of Rome\'s northernmost wall, helping fix its true line.',55.9978,-3.856,15,'relief',1,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago'],
+ ['Jerash','Jordan','2010s','Buildings, water channels, cisterns, roads and fields around the Roman city.',32.2723,35.8914,15,'relief',0,'https://www.livescience.com/archaeology/times-lasers-revealed-hidden-forts-and-settlements-from-centuries-ago']
+];
+const covered=(lat,lon)=>country(lat,lon).length>0;
+const dLayer=L.layerGroup();
+function drawDisc(){dLayer.clearLayers();DISC.forEach((d,i)=>{const away=!covered(d[4],d[5]);L.marker([d[4],d[5]],{icon:L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:`<div class="dicon${away?' away':''}"></div>`}),keyboard:false,title:d[0]}).bindPopup(`<b>${esc(d[0])}</b><br><span style="color:var(--mute)">${esc(d[1])} · ${esc(d[2])}</span><br>${esc(d[3])}<br><a href="#" data-look="${i}">Look closer</a> · <a href="${esc(d[9])}" target="_blank" rel="noopener">Read ↗</a>`).addTo(dLayer)})}
+function setDisc(){if(P.disc!==false){if(!map.hasLayer(dLayer))dLayer.addTo(map)}else if(map.hasLayer(dLayer))map.removeLayer(dLayer)}
+function look(i){const d=DISC[i];const away=!covered(d[4],d[5]);closeSheet();P.mode=d[7];if(away){P.sat=60}else if(P.sat>=60)P.sat=0;save();renderTune();setSat();schedRepaint();map.setView([d[4],d[5]],d[6]);
+ toast(away?'No public LiDAR here: satellite blended in':(d[8]?d[0]:'Approximate spot: look around'))}
+function sitesHtml(){const here2=DISC.map((d,i)=>[d,i]).filter(([d])=>covered(d[4],d[5])),away=DISC.map((d,i)=>[d,i]).filter(([d])=>!covered(d[4],d[5]));
+ const item=([d,i])=>`<div class="item"><h4>${esc(d[0])}${d[8]?'':'<span class="tag">area</span>'}</h4><div class="meta">${esc(d[1])} · found ${esc(d[2])}</div><p>${esc(d[3])}</p><div class="row"><button class="btn${covered(d[4],d[5])?' go':''}" data-look="${i}">Look</button><a class="btn" href="${esc(d[9])}" target="_blank" rel="noopener">Read about it ↗</a></div></div>`;
+ return `<p>Places where LiDAR revealed what nobody had seen on the ground. Gold diamonds on the map mark them too.</p><div class="row" style="margin-bottom:6px"><button class="chip" id="discToggle" aria-pressed="${P.disc!==false}">${P.disc!==false?'Shown on map':'Hidden on map'}</button></div>
+ <h3>See them in Barrow's LiDAR <span class="tag gold">${here2.length}</span></h3><p style="font-size:14px;color:var(--mute)">"Area" means the published location is approximate, or the feature is spread out: pan around.</p><div class="list">${here2.map(item).join('')}</div>
+ <h3>Elsewhere <span class="tag">${away.length}</span></h3><p style="font-size:14px;color:var(--mute)">These scans aren't public, so Barrow shows satellite over coarse terrain. The article has the LiDAR images.</p><div class="list">${away.map(item).join('')}</div>
+ <h3>Famous earthworks to practise on</h3><div class="list">${PRACTICE.map((p,i)=>`<div class="item"><h4>${esc(p[0])}</h4><div class="meta">${esc(p[1])}</div><div class="row"><button class="btn" data-practice="${i}">Fly there</button></div></div>`).join('')}</div>`}
+function learnHtml(){return `<p>LiDAR fires laser pulses through the trees and keeps only those that hit the ground. Shaded, that bare earth shows banks, ditches and mounds a few centimetres high that nobody can see on foot.</p>
+ <h3>How to look</h3><p><b>Relief</b> works best: it paints anything higher than its surroundings warm and anything lower cool, so mounds glow and ditches show blue. <b>Feature size</b> sets what counts as "surroundings": small for cellar holes, larger for hillforts. <b>Low sun</b> mimics evening light; turn the sun around, because features running towards it vanish.</p>
+ <div class="legend"><span>Lower</span><span class="bar"></span><span>Higher</span></div>
+ <h3>What to look for</h3>${LOOK.map(([t,d,g])=>`<div class="look"><svg viewBox="0 0 72 72" aria-hidden="true">${g}</svg><div><b>${t}</b><span>${d}</span></div></div>`).join('')}
+ <p style="margin-top:12px">${FALSE}</p>
+ <div class="warn">Look, don't dig. Most sites are protected by law and many are on private land. Report a strong find to the State Historic Preservation Office (US), the county Historic Environment Record (England) or your national heritage agency.</div>
+ <h3>Let Barrow look for you</h3><p><b>Dowse</b> reads the elevation numbers on screen and flags mounds, hollows, rings and straight banks, best first. Answer each one with <i>Possible site</i> or <i>Not a site</i> and Barrow learns your eye: the next dowse ranks what you like higher. It runs on your phone and costs nothing.</p><p><b>Inspect</b> (the magnifier on the right) lays four views of the ground under the crosshair side by side, with a cross-section and Barrow's own read of what argues for and against people. With an OpenRouter key, three AI models then debate it and name the one check that would settle it.</p>
+ <h3>Practise</h3><p>The Sites tab has places LiDAR has already revealed, plus famous earthworks to train your eye on.</p>`}
+function sourcesHtml(){const tool=SRC.filter(s=>s.kind==='raw'&&s.id!=='world'),img=SRC.filter(s=>s.kind!=='raw');
+ const row=s=>`<div class="src"><b>${esc(s.name)}${s.kind==='raw'&&s.id!=='world'?'<span class="tool">ALL VIEWS</span>':''}</b><small>${esc(s.org)} · ${esc(s.res)}</small><button class="btn small" data-fly="${s.id}">Go</button></div>`;
+ return `<p>Barrow picks the best free LiDAR for wherever the map is, automatically.</p><h3>All views (data drawn in your browser)</h3>${tool.map(row).join('')}<h3>Provider shading (fixed light)</h3>${img.map(row).join('')}<h3>Everywhere else</h3>${row(S.world)}<h3>Not available yet</h3>${MISSING.map(([a,b])=>`<div class="src"><b>${esc(a)}</b><small>${esc(b)}</small></div>`).join('')}<p class="meta" style="margin-top:14px;font-size:13px;color:var(--mute)">Known sites come from Wikidata and OpenStreetMap. Place search by OpenStreetMap Nominatim.</p>`}
+
+/* ================= SCAN MODE ================= */
+const scan=Object.assign({on:false,cells:[],i:0,done:[]},store.get('scan',{}));scan.on=false;
+const gridLayer=L.layerGroup().addTo(map);
+function scanSave(){store.set('scan',{cells:scan.cells,i:scan.i,done:scan.done})}
+function scanStart(){const b=map.getBounds(),lat=map.getCenter().lat;const cellM=350,ky=cellM/111320,kx=cellM/(111320*Math.cos(lat*Math.PI/180));const cells=[];
+ for(let y=b.getNorth();y>b.getSouth();y-=ky)for(let x=b.getWest();x<b.getEast();x+=kx)cells.push([y-ky,x,y,x+kx]);
+ if(cells.length>600){toast('Area too big: zoom in a little');return}scan.cells=cells;scan.i=0;scan.done=[];scanSave();scanResume()}
+function scanResume(){if(dowse.on)dowseEnd(true);scan.on=true;closeSheet();setTab('scan');$('#tune').hidden=true;$('#scanCtl').hidden=false;drawGrid();scanGo()}
+function scanStop(){scan.on=false;$('#scanCtl').hidden=true;$('#tune').hidden=false;gridLayer.clearLayers();setTab('explore');sizeDock()}
+function drawGrid(){gridLayer.clearLayers();scan.cells.forEach((c,i)=>{const st=scan.done[i];L.rectangle([[c[0],c[1]],[c[2],c[3]]],{interactive:false,weight:i===scan.i?3:1,color:i===scan.i?'#ff6b1a':'#fff',opacity:i===scan.i?1:.35,fill:!!st,fillColor:st==='site'?'#ff6b1a':'#161a17',fillOpacity:st?.22:0}).addTo(gridLayer)})}
+function scanGo(){const c=scan.cells[scan.i];if(!c){scanStop();toast('Scan finished');return}map.fitBounds([[c[0],c[1]],[c[2],c[3]]],{animate:false,paddingTopLeft:[10,110],paddingBottomRight:[10,$('#dock').offsetHeight+10]});drawGrid();renderScan()}
+function renderScan(){const n=scan.cells.length,d=scan.done.filter(Boolean).length,s=scan.done.filter(x=>x==='site').length;
+ $('#scanCtl').innerHTML=`<div class="scanbar"><div class="meta"><span>Square <b>${scan.i+1}</b> of ${n} · ${s} flagged</span><button class="more" id="scanEnd">End scan</button></div><div class="prog"><i style="width:${n?d/n*100:0}%"></i></div><button class="btn" id="scanNo">Nothing here</button><button class="btn flag" id="scanYes">Possible site</button><button class="btn small ghost" id="scanBack" ${scan.i?'':'disabled'}>← Back</button><button class="btn small ghost" id="scanSkip">Skip →</button></div>`;sizeDock()}
+function scanHtml(){const has=scan.cells.length&&scan.i<scan.cells.length;return `<p>Scan sweeps an area square by square, about 350 m at a time, so nothing gets missed. Zoom out to the area you want to search, then start. For each square, decide: nothing, or possible site.</p>
+ <div class="row">${has?`<button class="btn go" id="scanResume">Resume (square ${scan.i+1} of ${scan.cells.length})</button>`:''}<button class="btn ${has?'':'go'}" id="scanStart">Start a new scan of this view</button></div><p style="margin-top:12px;font-size:14px;color:var(--mute)">Tip: Relief view with feature size around 15 m suits most searches.</p>`}
+
+/* ================= SEARCH ================= */
+let findCtl=null;
+async function searchPlace(q){q=q.trim();if(!q)return;const m=q.match(/^\s*(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)\s*$/);if(m){map.setView([+m[1],+m[2]],16);$('#results').hidden=true;return}
+ findCtl&&findCtl.abort();findCtl=new AbortController();try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&q='+encodeURIComponent(q),{signal:findCtl.signal});const j=await r.json();
+ const el=$('#results');if(!j.length){el.innerHTML='<button disabled>No places found</button>';el.hidden=false;return}
+ el.innerHTML=j.map(p=>`<button data-lat="${p.lat}" data-lon="${p.lon}" data-bb="${esc((p.boundingbox||[]).join(','))}">${esc(p.display_name.split(',').slice(0,2).join(','))}<small>${esc(p.display_name.split(',').slice(2).join(',').trim())}</small></button>`).join('');el.hidden=false}catch(e){if(e.name!=='AbortError')toast('Search failed')}}
+
+/* ================= EVENTS ================= */
+document.addEventListener('click',async e=>{const t=e.target.closest('button,a');if(!t)return;if(click2(t,e))return;
+ if(t.dataset.mode){P.mode=t.dataset.mode;save();renderTune();schedRepaint();return}
+ if(t.id==='moreBtn'){showMore=!showMore;renderTune();return}
+ if(t.id==='lblBtn'){P.labels=!P.labels;save();setLabels();renderTune();return}
+ if(t.dataset.panel){const p=t.dataset.panel;if(p==='explore'){closeSheet();return}setTab(p);
+  if(p==='finds')openSheet('Your finds',findsHtml(),'Finds');else if(p==='learn')openSheet('Learn to read LiDAR',learnHtml(),'Guide');else if(p==='sites')openSheet('Sites found with LiDAR',sitesHtml(),'Sites');else if(p==='sources')openSheet('LiDAR sources',sourcesHtml(),'Data');else if(p==='dowse'){dowseTab();return}else if(p==='more')openSheet('More',moreHtml(),'Barrow 2');else if(p==='scan'){if(scan.on){setTab('scan');return}openSheet('Scan an area',scanHtml(),'Scan')}return}
+ if(t.id==='shX'){closeSheet();return}
+ if(t.dataset.ftype!=null){draft.type=TYPES[+t.dataset.ftype];$$('[data-ftype]').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
+ if(t.dataset.fconf!=null){draft.conf=+t.dataset.fconf;$$('[data-fconf]').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
+ if(t.id==='fSave'){const h=here();finds.unshift({id:Date.now().toString(36),lat:+draft.lat.toFixed(6),lon:+draft.lon.toFixed(6),type:draft.type,conf:draft.conf,note:$('#fNote').value.trim(),src:h[0]?h[0].name:'Global terrain',at:Date.now(),z:map.getZoom(),view:P.mode});saveFinds();closeSheet();toast('Find saved');if(scan.on){scan.done[scan.i]='site';scan.i++;scanSave();scanGo()}return}
+ if(t.id==='fCancel'){closeSheet();return}
+ if(t.dataset.goto){const f=finds.find(x=>x.id===t.dataset.goto);if(f){closeSheet();map.setView([f.lat,f.lon],Math.max(16,f.z||16))}return}
+ if(t.dataset.del){finds=finds.filter(x=>x.id!==t.dataset.del);saveFinds();$('#shB').innerHTML=findsHtml();return}
+ if(t.dataset.near){const f=finds.find(x=>x.id===t.dataset.near),box=$('#near-'+f.id);box.textContent='Checking Wikidata within 600 m…';try{const L3=await knownNear(f.lat,f.lon);box.innerHTML=L3.length?'<b style="font-size:14px">Recorded nearby:</b>'+L3.map(k=>`<a href="${esc(k.url)}" target="_blank" rel="noopener">${esc(k.name)} · ${k.m} m away ↗</a>`).join(''):'<span style="font-size:14px;color:var(--mute)">Nothing recorded within 600 m on Wikidata. That doesn\'t prove it\'s new: local heritage records hold far more.</span>'}catch(err){box.textContent='Could not reach Wikidata.'}return}
+ if(t.dataset.export){exportFinds(t.dataset.export);return}
+ if(t.dataset.look){e.preventDefault();map.closePopup();look(+t.dataset.look);return}
+ if(t.id==='discToggle'){P.disc=P.disc===false;save();setDisc();t.setAttribute('aria-pressed',P.disc!==false);t.textContent=P.disc!==false?'Shown on map':'Hidden on map';return}
+ if(t.dataset.practice){const p=PRACTICE[+t.dataset.practice];closeSheet();map.setView([p[2],p[3]],p[4]);toast(p[0]);return}
+ if(t.dataset.fly){const s=S[t.dataset.fly],b=s.boxes[0];closeSheet();if(s.id==='world')map.setView([20,0],3);else map.fitBounds([[b[1],b[0]],[b[3],b[2]]]);return}
+ if(t.dataset.openfind){e.preventDefault();setTab('finds');openSheet('Your finds',findsHtml());setTimeout(()=>{const el=$('#find-'+t.dataset.openfind);el&&el.scrollIntoView({block:'start'})},50);return}
+ if(t.dataset.lat){const bb=(t.dataset.bb||'').split(',').map(Number);$('#results').hidden=true;$('#place').blur();if(bb.length===4&&bb.every(isFinite)&&Math.abs(bb[1]-bb[0])<2)map.fitBounds([[bb[0],bb[2]],[bb[1],bb[3]]],{maxZoom:16});else map.setView([+t.dataset.lat,+t.dataset.lon],14);return}
+ if(t.id==='scanStart'){scanStart();return}if(t.id==='scanResume'){scanResume();return}
+ if(t.id==='scanEnd'){scanStop();return}
+ if(t.id==='scanNo'){scan.done[scan.i]='no';scan.i++;scanSave();scanGo();return}
+ if(t.id==='scanSkip'){scan.i++;scanSave();scanGo();return}
+ if(t.id==='scanBack'){if(scan.i>0){scan.i--;scanSave();scanGo()}return}
+ if(t.id==='scanYes'){const c=map.getCenter();markForm(c.lat,c.lng);return}
+});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;P[k]=+e.target.value;const row=(TUNE[P.mode]||[]).find(r=>r[0]===k);const o=$('#o-'+k);if(o)o.textContent=k==='sat'?P.sat+'%':row?row[5](P[k]):P[k];save();if(k==='sat')setSat();else schedRepaint()});
+$('#find').addEventListener('submit',e=>{e.preventDefault();searchPlace($('#place').value)});
+$('#place').addEventListener('input',e=>{if(!e.target.value)$('#results').hidden=true});
+$('#scrim').addEventListener('click',closeSheet);
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();$('#results').hidden=true}});
+$('#bMark').addEventListener('click',()=>{const c=map.getCenter();markForm(c.lat,c.lng)});
+map.on('contextmenu',e=>markForm(e.latlng.lat,e.latlng.lng));
+map.on('click',()=>{$('#results').hidden=true});
+$('#bKnown').addEventListener('click',e=>{known.on=!known.on;e.currentTarget.setAttribute('aria-pressed',known.on);if(known.on)loadKnown();else known.layer.clearLayers()});
+$('#bLocate').addEventListener('click',()=>{if(!navigator.geolocation){toast('Location not available');return}navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],16),()=>toast('Location blocked'),{enableHighAccuracy:true,timeout:10000})});
+addEventListener('resize',sizeDock);
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#(\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)/);if(m){const c=map.getCenter();if(Math.abs(c.lat-m[2])>1e-4||Math.abs(c.lng-m[3])>1e-4||map.getZoom()!=+m[1])map.setView([+m[2],+m[3]],+m[1])}});
+
+/* ================= START ================= */
+
+/* =====================================================================
+   BARROW 2: DOWSE (on-device finder), LEARNS YOUR EYE, INSPECTOR,
+   THE PANEL (AI debate), AI EYES, DESCRIBE YOUR HUNT
+   Everything except the AI parts runs on the phone, free, offline-capable.
+   ===================================================================== */
+const lon2x=lon=>lon*HALF/180,x2lon=x=>x/HALF*180;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const setNote=t=>{badgeNote=t||'';badge()};
+
+/*DETECT-START*/
+/* Finds raised, sunken, ring-shaped and straight features in an elevation grid.
+   G = {d: Float32Array heights (NaN = no data), W, H, g: ground metres per cell}
+   opt = {R: feature size m, kinds: [...], minD, maxD, max} */
+function detect(G,opt){
+ const {d,W,H,g}=G,N=W*H,W1=W+1;
+ const I=new Float64Array(W1*(H+1)),C=new Uint32Array(W1*(H+1));
+ for(let y=0;y<H;y++){let s=0,n=0;for(let x=0;x<W;x++){const v=d[y*W+x];if(v===v){s+=v;n++}const k=(y+1)*W1+x+1;I[k]=I[k-W1]+s;C[k]=C[k-W1]+n}}
+ const bm=(x,y,r)=>{const x0=x-r<0?0:x-r,x1=x+r+1>W?W:x+r+1,y0=y-r<0?0:y-r,y1=y+r+1>H?H:y+r+1;const c=C[y1*W1+x1]-C[y0*W1+x1]-C[y1*W1+x0]+C[y0*W1+x0];return c?(I[y1*W1+x1]-I[y0*W1+x1]-I[y1*W1+x0]+I[y0*W1+x0])/c:NaN};
+ const r=Math.max(2,Math.round(opt.R/g));
+ const L0=new Float32Array(N);let valid=0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,z=d[i];if(z===z){L0[i]=z-bm(x,y,r);valid++}else L0[i]=NaN}
+ if(valid<N*.2)return{list:[],t:0,sigma:0,valid:valid/N};
+ const L=new Float32Array(N),eb=Math.min(r,Math.floor(Math.min(W,H)/6));
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(L0[i]!==L0[i]||x<eb||y<eb||x>=W-eb||y>=H-eb){L[i]=NaN;continue}let s=0,n=0;
+  for(let dy=-1;dy<=1;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-1;dx<=1;dx++){const xx=x+dx;if(xx<0||xx>=W)continue;const v=L0[yy*W+xx];if(v===v){s+=v;n++}}}L[i]=s/n}
+ const smp=[];const step=Math.max(1,Math.floor(N/50000));for(let i=0;i<N;i+=step){const v=L[i];if(v===v)smp.push(Math.abs(v))}smp.sort((a,b)=>a-b);
+ const sigma=1.4826*(smp[smp.length>>1]||0);
+ const t=clamp(2.4*sigma,opt.floor||.07,.9)*(opt.mul||1);
+ const lab=new Int32Array(N),stack=new Int32Array(N),comps=[];
+ for(let s0=0;s0<N;s0++){if(lab[s0])continue;const v0=L[s0];const sign=v0>t?1:v0<-t?-1:0;if(!sign)continue;const id=comps.length+1;
+  const c={id,sign,n:0,sx:0,sy:0,sxx:0,syy:0,sxy:0,peak:0,px:0,py:0,x0:W,x1:0,y0:H,y1:0,edge:false};
+  let sp=0;stack[sp++]=s0;lab[s0]=id;
+  const push=j=>{if(lab[j])return;const w=L[j];if(w!==w){c.edge=true;return}if(w*sign>t){lab[j]=id;stack[sp++]=j}};
+  while(sp){const i=stack[--sp];const x=i%W,y=(i-x)/W,v=L[i]*sign;c.n++;c.sx+=x;c.sy+=y;c.sxx+=x*x;c.syy+=y*y;c.sxy+=x*y;if(v>c.peak){c.peak=v;c.px=x;c.py=y}
+   if(x<c.x0)c.x0=x;if(x>c.x1)c.x1=x;if(y<c.y0)c.y0=y;if(y>c.y1)c.y1=y;
+   if(x===0||y===0||x===W-1||y===H-1)c.edge=true;
+   if(x+1<W)push(i+1);if(x>0)push(i-1);if(y+1<H)push(i+W);if(y>0)push(i-W)}
+  comps.push(c)}
+ /* cells enclosed by a component (for rings) */
+ function holeOf(c){const bw=c.x1-c.x0+3,bh=c.y1-c.y0+3,M=new Uint8Array(bw*bh);
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const X=c.x0-1+x,Y=c.y0-1+y;if(X>=0&&Y>=0&&X<W&&Y<H&&lab[Y*W+X]===c.id)M[y*bw+x]=1}
+  const q=[];for(let x=0;x<bw;x++){q.push(x,(bh-1)*bw+x)}for(let y=0;y<bh;y++){q.push(y*bw,y*bw+bw-1)}
+  for(const i of q)if(!M[i])M[i]=2;let k=0;while(k<q.length){const i=q[k++];if(M[i]!==2)continue;const x=i%bw,y=(i-x)/bw;
+   if(x+1<bw&&!M[i+1]){M[i+1]=2;q.push(i+1)}if(x>0&&!M[i-1]){M[i-1]=2;q.push(i-1)}if(y+1<bh&&!M[i+bw]){M[i+bw]=2;q.push(i+bw)}if(y>0&&!M[i-bw]){M[i-bw]=2;q.push(i-bw)}}
+  let n=0,hx0=bw,hx1=0,hy0=bh,hy1=0;for(let y=0;y<bh;y++)for(let x=0;x<bw;x++)if(M[y*bw+x]===0){n++;if(x<hx0)hx0=x;if(x>hx1)hx1=x;if(y<hy0)hy0=y;if(y>hy1)hy1=y}
+  if(!n)return null;return{n,fill:n/((hx1-hx0+1)*(hy1-hy0+1))}}
+ const minD=opt.minD||3,maxD=opt.maxD||600,minCells=Math.max(5,Math.PI*Math.pow(minD/2/g,2)*.5);
+ const out=[];
+ for(const c of comps){if(c.n<minCells||c.n>N*.2)continue;
+  const mx=c.sx/c.n,my=c.sy/c.n,cxx=c.sxx/c.n-mx*mx+1/12,cyy=c.syy/c.n-my*my+1/12,cxy=c.sxy/c.n-mx*my;
+  const tr=cxx+cyy,det=cxx*cyy-cxy*cxy,disc=Math.sqrt(Math.max(0,tr*tr/4-det)),l1=tr/2+disc,l2=Math.max(1e-6,tr/2-disc);
+  const major=4*Math.sqrt(l1)*g,minor=4*Math.sqrt(l2)*g,e=Math.sqrt(l1/l2),ang=.5*Math.atan2(2*cxy,cxx-cyy);
+  const area=c.n*g*g,D=2*Math.sqrt(area/Math.PI),bw=c.x1-c.x0+1,bh=c.y1-c.y0+1,fillBox=c.n/(bw*bh),fill=Math.min(1,area/(Math.PI*major*minor/4));
+  let kind,sub,outer=0,inner=0;
+  const hole=(Math.max(bw,bh)*g>=12&&fillBox<.55)?holeOf(c):null;
+  if(hole&&hole.n*g*g>=area*.35&&hole.n>=8){kind='ring';outer=Math.max(bw,bh)*g;inner=2*Math.sqrt(hole.n*g*g/Math.PI);
+   if(outer<minD*2||outer>maxD*1.5)continue;
+   sub=c.sign>0?(outer>90?'Large enclosure or hillfort':hole.fill>.82?'Square enclosure':'Ring bank or enclosure'):(hole.fill>.82?'Square ditched enclosure':'Ring ditch')}
+  else if(e>=4&&major>=Math.max(30,minD*3)){kind='line';sub=c.sign>0?'Straight bank, wall or causeway':'Straight ditch or sunken road'}
+  else if(c.sign>0){if(D<minD||D>maxD)continue;kind='mound';sub=e>2.2?'Long mound or platform':'Mound'}
+  else{if(D<minD||D>maxD)continue;kind='hollow';sub=(fillBox>.72&&e<1.6&&D>=3&&D<=16)?'Square hollow':'Pit or hollow'}
+  if(opt.kinds&&!opt.kinds.includes(kind))continue;
+  const cx=Math.round(mx),cy=Math.round(my);
+  /* ditch around a mound: compare raw ground just outside it with ground further out */
+  let ditch=false;
+  if(kind==='mound'&&e<2.2){const rr=Math.max(2,c.major/2/g),Rmax=Math.ceil(rr*2.4+4/g),bins=new Float64Array(Rmax+2),cnt=new Uint32Array(Rmax+2);
+   for(let dy=-Rmax;dy<=Rmax;dy++)for(let dx=-Rmax;dx<=Rmax;dx++){const q=Math.round(Math.hypot(dx,dy));if(q>Rmax)continue;const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=W||y>=H)continue;const v=d[y*W+x];if(v!==v)continue;bins[q]+=v;cnt[q]++}
+   const prof=[];for(let q=0;q<=Rmax;q++)prof.push(cnt[q]>3?bins[q]/cnt[q]:NaN);
+   const r0=Math.floor(rr*.9);let lo=Infinity,li=-1;for(let q=r0;q<=Rmax-2;q++)if(prof[q]<lo){lo=prof[q];li=q}
+   const outer=prof.slice(Rmax-2).filter(v=>v===v),om=outer.reduce((a,b)=>a+b,0)/(outer.length||1);
+   if(li>r0&&li<Rmax-2&&lo<om-Math.max(.05,t*.3))ditch=true;if(ditch)sub='Mound with ring ditch'}
+  const k2=Math.max(2,Math.round(Math.max(D,10)/g));
+  const gx=(bm(cx+k2,cy,k2)-bm(cx-k2,cy,k2))/(2*k2*g),gy=(bm(cx,cy+k2,k2)-bm(cx,cy-k2,k2))/(2*k2*g);
+  const slope=(gx===gx&&gy===gy)?Math.atan(Math.hypot(gx,gy))*180/Math.PI:0;
+  out.push({kind,sub,sign:c.sign,cx:mx,cy:my,D,major,minor,ang,e,h:c.peak,fill,fillBox,ditch,slope,outer,inner,n:c.n,edge:c.edge,pair:false})}
+ /* drop the faint opposite-sign halo that local relief draws round a strong feature */
+ const ext=c=>(c.kind==='ring'?c.outer:c.kind==='line'?c.minor:c.major)/2;
+ for(let k=out.length-1;k>=0;k--){const c=out[k];if(c.kind==='line')continue;if(out.some(o=>o!==c&&o.sign!==c.sign&&o.h>2.5*c.h&&Math.hypot(o.cx-c.cx,o.cy-c.cy)*g<ext(o)+c.D/2+r*g))out.splice(k,1)}
+ /* a ring ditch hugging a mound is the mound's own ditch */
+ for(let k=out.length-1;k>=0;k--){const c=out[k];if(c.kind!=='ring'||c.sign>0)continue;const m=out.find(o=>o.kind==='mound'&&Math.hypot(o.cx-c.cx,o.cy-c.cy)*g<Math.max(4,c.inner*.3)&&c.inner>=o.D*.7&&c.inner<=o.major*2.2);
+  if(m){m.ditch=true;m.sub='Mound with ring ditch';m.outer=c.outer;out.splice(k,1)}}
+ /* a small mound with a pit right beside it is the classic fallen-tree pair */
+ const sm=out.filter(c=>c.kind==='mound'&&c.D<10),sh=out.filter(c=>c.kind==='hollow'&&c.D<10);
+ for(const a of sm)for(const b of sh){const q=a.h/b.h;if(q<3&&q>1/3&&Math.hypot(a.cx-b.cx,a.cy-b.cy)*g<(a.D+b.D)*.75){a.pair=b.pair=true}}
+ for(const c of out){const strength=clamp(c.h/(t*4),0,1);let reg,size;
+  if(c.kind==='mound'||c.kind==='hollow'){reg=clamp(1-(c.e-1)/2.5,0,1)*c.fill;size=c.kind==='mound'?(c.D>=6&&c.D<=60?1:.5):(c.D>=3&&c.D<=16?1:.5)}
+  else if(c.kind==='ring'){reg=clamp(c.inner/Math.max(1,c.outer)*1.6,0,1);size=c.outer>=15&&c.outer<=300?1:.5}
+  else{reg=clamp((c.e-4)/12,0,1);size=c.major>=40?1:.6}
+  c.s0=clamp(.42*strength+.36*reg+.22*size+(c.ditch?.12:0)-(c.pair?.22:0)-(c.edge?.05:0),.02,.98)}
+ out.sort((a,b)=>b.s0-a.s0);
+ const keep=[];for(const c of out){const near=keep.some(k=>k.kind===c.kind&&Math.hypot(k.cx-c.cx,k.cy-c.cy)*g<Math.max(k.D,c.D,8)*.6);if(!near)keep.push(c);if(keep.length>=(opt.max||60))break}
+ return{list:keep,t,sigma,valid:valid/N}}
+/*DETECT-END*/
+
+/* ---------------- personal ranking: learns from your answers ---------------- */
+const LRN=Object.assign({w:new Array(12).fill(0),n:0},store.get('learn',{}));
+const sigm=x=>1/(1+Math.exp(-x)),logit=p=>Math.log(p/(1-p));
+function featVec(c){return[c.kind==='mound'?1:0,c.kind==='hollow'?1:0,c.kind==='ring'?1:0,c.kind==='line'?1:0,c.kind==='ai'?1:0,
+ clamp(Math.log2(Math.max(1,c.outer||c.D||20)/20),-3,4),clamp((c.h||0)/.5,0,3),c.fill||0,clamp(Math.log2(c.e||1),0,3),c.ditch?1:0,c.pair?1:0,clamp((c.slope||0)/10,0,2)]}
+function personal(c){const x=featVec(c);let z=logit(clamp(c.s0||.5,.02,.98));for(let i=0;i<x.length;i++)z+=(LRN.w[i]||0)*x[i];if(c.aiAgree)z+=.6;return sigm(z)}
+function learn(c,y){const x=featVec(c),p=personal(c),gr=(y-p)*.35;for(let i=0;i<x.length;i++)LRN.w[i]=(LRN.w[i]||0)*.995+gr*x[i];LRN.n++;store.set('learn',LRN)}
+
+/* ---------------- reading the elevation already on screen ---------------- */
+function rawSource(){const c=map.getCenter();return SRC.filter(s=>s.kind==='raw'&&layers[s.id]&&s.boxes.some(([a,b,cc,d])=>c.lng>=a&&c.lng<=cc&&c.lat>=b&&c.lat<=d)).sort((x,y)=>(x.id==='world')-(y.id==='world')||area(x)-area(y))[0]||null}
+function viewBox(){const b=map.getBounds();return{x0:lon2x(b.getWest()),x1:lon2x(b.getEast()),y0:lat2y(Math.max(-85,b.getSouth())),y1:lat2y(Math.min(85,b.getNorth()))}}
+async function waitTiles(ms){const t0=Date.now();await sleep(150);while(pending>0&&Date.now()-t0<ms)await sleep(250);return pending===0}
+function mosaic(s,bx){const l=layers[s.id];if(!l||!l._tiles)return null;const tz=l._tileZoom;const tiles=Object.values(l._tiles).filter(t=>t.coords.z===tz&&t.el&&t.el._raw);if(!tiles.length)return null;
+ const mpp=tiles[0].el._raw.b.mpp;let f=1;const est=((bx.x1-bx.x0)/mpp)*((bx.y1-bx.y0)/mpp);if(est>2.4e6)f=Math.ceil(Math.sqrt(est/2.4e6));
+ const m=mpp*f,W=Math.max(8,Math.ceil((bx.x1-bx.x0)/m)),H=Math.max(8,Math.ceil((bx.y1-bx.y0)/m)),d=new Float32Array(W*H).fill(NaN);
+ for(const t of tiles){const r=t.el._raw,b=r.b;const ix0=Math.max(0,Math.floor((b.x0-bx.x0)/m)),ix1=Math.min(W,Math.ceil((b.x1-bx.x0)/m)),iy0=Math.max(0,Math.floor((bx.y1-b.y1)/m)),iy1=Math.min(H,Math.ceil((bx.y1-b.y0)/m));
+  for(let y=iy0;y<iy1;y++){const Y=bx.y1-(y+.5)*m;if(Y<b.y0||Y>=b.y1)continue;const sy=r.B+Math.floor((b.y1-Y)/b.mpp);if(sy<0||sy>=r.H)continue;
+   for(let x=ix0;x<ix1;x++){const X=bx.x0+(x+.5)*m;if(X<b.x0||X>=b.x1)continue;const sx=r.B+Math.floor((X-b.x0)/b.mpp);if(sx<0||sx>=r.W)continue;d[y*W+x]=r.d[sy*r.W+sx]}}}
+ const lat=y2lat((bx.y0+bx.y1)/2);return{d,W,H,m,x0:bx.x0,y1:bx.y1,lat,g:m*Math.cos(lat*Math.PI/180),src:s,z:map.getZoom()}}
+const cellLL=(M,cx,cy)=>({lat:y2lat(M.y1-(cy+.5)*M.m),lon:x2lon(M.x0+(cx+.5)*M.m)});
+const llCell=(M,lat,lon)=>({cx:(lon2x(lon)-M.x0)/M.m-.5,cy:(M.y1-lat2y(lat))/M.m-.5});
+function cropRaw(M,cx,cy,half){const n=Math.max(16,Math.round(half*2)),x0c=Math.round(cx-half),y0c=Math.round(cy-half),d=new Float32Array(n*n);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const X=x0c+x,Y=y0c+y;d[y*n+x]=(X<0||Y<0||X>=M.W||Y>=M.H)?NaN:M.d[Y*M.W+X]}
+ const bx0=M.x0+x0c*M.m,by1=M.y1-y0c*M.m;return{d,W:n,H:n,B:0,b:{x0:bx0,x1:bx0+n*M.m,y0:by1-n*M.m,y1:by1,mpp:M.m}}}
+function renderView(raw,Q,size){const cv=document.createElement('canvas');cv.width=raw.W;cv.height=raw.H;paint(cv,raw,Q);const out=document.createElement('canvas');out.width=out.height=size;const g=out.getContext('2d');g.fillStyle='#8d918c';g.fillRect(0,0,size,size);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(cv,0,0,size,size);return out}
+const extentOf=c=>c.kind==='ring'?c.outer:c.kind==='line'?Math.min(c.major,400):Math.max(c.major||0,c.D||0,20);
+const reliefQ=c=>({...P,mode:'relief',rad:clamp((c.kind==='line'?12:(c.D||20)*.8),5,40),sens:clamp((c.h||.3)*.9,.1,2),ex:2});
+function thumb(M,c,size=144){if(c._thumb)return c._thumb;const half=clamp(extentOf(c)*1.25,30,500)/M.g;const v=renderView(cropRaw(M,c.cx,c.cy,half),reliefQ(c),size);const g=v.getContext('2d');g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.5;const s=size/2;g.beginPath();g.moveTo(s-9,s);g.lineTo(s-4,s);g.moveTo(s+4,s);g.lineTo(s+9,s);g.moveTo(s,s-9);g.lineTo(s,s-4);g.moveTo(s,s+4);g.lineTo(s,s+9);g.stroke();c._thumb=v.toDataURL('image/jpeg',.85);return c._thumb}
+function profileOf(M,c){const across=c.kind==='line',half=clamp(across?Math.max(c.minor*3,40):extentOf(c)*1.5,20,300)/M.g,a=across?c.ang+Math.PI/2:c.ang,n=72,pts=[];
+ for(let k=0;k<n;k++){const s=-half+2*half*k/(n-1),x=Math.round(c.cx+Math.cos(a)*s),y=Math.round(c.cy+Math.sin(a)*s);pts.push(x<0||y<0||x>=M.W||y>=M.H?NaN:M.d[y*M.W+x])}return{pts,len:2*half*M.g}}
+function profileSvg(p){const w=300,h=40,v=p.pts.filter(x=>x===x);if(v.length<6)return'';const lo=Math.min(...v),hi=Math.max(...v),rng=Math.max(.15,hi-lo);
+ const xy=p.pts.map((z,i)=>z===z?[i/(p.pts.length-1)*w,h-2-(z-lo)/rng*(h-6)]:null).filter(Boolean),path='M'+xy.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L');
+ return `<div><svg class="prof" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Cross-section ${Math.round(p.len)} metres long, ${(hi-lo).toFixed(2)} metres from low to high"><path class="pf" d="${path}L${xy[xy.length-1][0]} ${h}L${xy[0][0]} ${h}Z"/><path class="pl" d="${path}"/><line class="pc" x1="${w/2}" x2="${w/2}" y1="0" y2="${h}"/></svg><div class="profcap mono"><span>Cross-section · ${Math.round(p.len)} m</span><span>${(hi-lo).toFixed(2)} m low to high</span></div></div>`}
+const sizeTxt=c=>c.kind==='ring'?`${Math.round(c.outer)} m across`:c.kind==='line'?`${Math.round(c.major)} m long`:`${Math.round(c.D)} m across`;
+const hTxt=c=>c.kind==='ai'||c.kind==='spot'?(c.h!=null?`${Math.abs(c.h).toFixed(2)} m relief`:''):`${c.h.toFixed(c.h<1?2:1)} m ${c.sign<0?'deep':'high'}`;
+const measureLine=c=>`${c.sub}, ${sizeTxt(c)}${hTxt(c)?', '+hTxt(c):''}`;
+function typeFor(c){if(c.ai&&TYPES.includes(c.ai.type))return c.ai.type;if(c.kind==='mound')return/Long/.test(c.sub)?'Platform':'Mound or barrow';if(c.kind==='hollow')return/Square/.test(c.sub)?'Cellar hole':'Pit or hollow';if(c.kind==='ring')return'Ring or enclosure';if(c.kind==='line')return'Bank or ditch';return'Something else'}
+
+/* ---------------- Dowse ---------------- */
+const PRESETS={all:{label:'Everything',kinds:['mound','hollow','ring','line'],R:15,minD:3,maxD:400},mounds:{label:'Mounds & barrows',kinds:['mound'],R:20,minD:5,maxD:90},hollows:{label:'Cellar holes & pits',kinds:['hollow'],R:10,minD:2.5,maxD:25},rings:{label:'Rings & enclosures',kinds:['ring'],R:25,minD:8,maxD:500},lines:{label:'Roads, banks & ditches',kinds:['line'],R:12,minD:3,maxD:3000}};
+const DW=Object.assign({preset:'all',custom:null,eyes:false},store.get('dowseOpt',{}));
+const dwSave=()=>store.set('dowseOpt',DW);
+const dwOpt=()=>DW.preset==='custom'&&DW.custom?DW.custom:PRESETS[DW.preset]||PRESETS.all;
+const dowse={on:false,busy:false,list:[],i:0,M:null,layer:L.layerGroup().addTo(map),shape:null};
+function dowseTab(){if(dowse.on){openSheet(`${dowse.list.length} things worth a look`,dowseListHtml(),'Dowse');return}openSheet('Dowse this view',dowseHtml(),'Finder')}
+function dowseHtml(){const s=rawSource(),coarse=s&&s.id==='world',o=dwOpt();
+ const chips=Object.entries(PRESETS).map(([k,p])=>`<button class="chip" data-dwp="${k}" aria-pressed="${DW.preset===k}">${p.label}</button>`).join('')+(DW.custom?`<button class="chip" data-dwp="custom" aria-pressed="${DW.preset==='custom'}">${esc(DW.custom.label||'Your description')}</button>`:'');
+ return `<p class="lede">Barrow reads the elevation numbers on your screen and flags mounds, hollows, rings and straight banks or ditches, best first. It runs on your phone, free.</p>
+ ${!s?`<div class="warn">Dowse needs raw elevation numbers. Here the provider only sends a shaded picture. It works across the USA, England, the Netherlands and Japan, and on the coarse global layer elsewhere.</div>`:coarse?`<div class="note">Only global terrain here (3 to 90 m cells), so only big earthworks will show. For fine detail use the USA, England, the Netherlands or Japan.</div>`:''}
+ <h3>Hunt for</h3><div class="chips">${chips}</div>
+ <h3>Or describe it <span class="tag brass">AI</span></h3>
+ <div class="ask"><label for="dwDesc" style="position:absolute;left:-9999px">Describe what you're hunting for</label><input class="field" id="dwDesc" placeholder="Small round burial mounds with a ditch" ${AI.key?'':'disabled'}><button class="btn small brass" id="dwAsk" ${AI.key?'':'disabled'}>Set</button></div>
+ <p class="hint" style="margin-top:7px">${AI.key?'Turns your words into finder settings. Costs a fraction of a cent.':'Needs your OpenRouter key (More, then AI). The chips above work without it.'}</p>
+ <label class="toggle"><input type="checkbox" id="dwEyes" ${DW.eyes&&AI.key?'checked':''} ${AI.key?'':'disabled'}><span><b>AI eyes.</b> An AI model also studies the view and points to what it sees. Where it lands on the same spot as Barrow, you get a gold ring.${AI.key?` About ${money(estRun(1))} per dowse.`:''}</span></label>
+ <button class="btn go wide" id="dwRun" ${s?'':'disabled'}>Dowse this view · ${esc(o.label||'')}</button>
+ <p class="hint" style="margin-top:12px">${LRN.n?`Ranking tuned by your ${LRN.n} answers. <button class="linkbtn" id="dwForget">Start fresh</button>`:'Each "Possible site" or "Not a site" you answer teaches Barrow your eye, so the best matches rise to the top next time. It stays on this phone.'}</p>`}
+async function dowseRun(){if(dowse.busy)return;const s=rawSource();if(!s){toast('No elevation numbers here');return}
+ closeSheet();if(scan.on)scanStop();if(dowse.on)dowseEnd(true);dowse.busy=true;
+ try{setNote('Reading the ground…');await waitTiles(30000);
+  const M=mosaic(s,viewBox());if(!M){toast('Still loading. Try again in a moment');return}
+  const o=dwOpt();setNote(`Dowsing ${Math.round(M.W*M.g)} × ${Math.round(M.H*M.g)} m…`);await sleep(40);
+  const res=detect({d:M.d,W:M.W,H:M.H,g:M.g},{R:o.R,kinds:o.kinds,minD:Math.max(o.minD,M.g*2.5),maxD:o.maxD,max:60});
+  if(res.valid<.2){toast('Too little elevation data on screen');return}
+  const list=res.list.map(c=>Object.assign(c,cellLL(M,c.cx,c.cy)));
+  dowse.M=M;
+  if(DW.eyes&&AI.key){setNote('AI eyes are looking…');try{await aiEyes(M,list)}catch(err){toast('AI eyes: '+err.message)}}
+  list.forEach(c=>c.ps=personal(c));list.sort((a,b)=>b.ps-a.ps);
+  if(!list.length){toast(M.g>4?'Nothing found. Zoom in for finer cells':'Nothing stood out. Try another hunt');return}
+  dowse.list=list;dowse.on=true;dowse.i=0;$('#tune').hidden=true;$('#dowseCtl').hidden=false;setTab('dowse');drawCands();dowseShow(0,true);
+  if(M.g>3)toast(`Cells are ${M.g.toFixed(1)} m here: zoom in for small features`)}
+ finally{dowse.busy=false;setNote('')}}
+function candIcon(c,i){return L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:`<div class="cm k-${c.kind}${i===dowse.i?' on':''}${c.ans?' a-'+c.ans:''}${c.aiAgree?' agree':''}">${i+1}</div>`})}
+function drawCands(){dowse.layer.clearLayers();dowse.shape=null;dowse.list.forEach((c,i)=>{c._m=L.marker([c.lat,c.lon],{icon:candIcon(c,i),keyboard:false,zIndexOffset:i===dowse.i?1000:0,title:`${i+1}. ${c.sub}`}).on('click',()=>dowseShow(i)).addTo(dowse.layer)})}
+function dowseShow(i,first){const L2=dowse.list;if(!L2.length)return;i=clamp(i,0,L2.length-1);const prev=L2[dowse.i];dowse.i=i;const c=L2[i];
+ if(prev&&prev._m){prev._m.setIcon(candIcon(prev,L2.indexOf(prev)));prev._m.setZIndexOffset(0)}if(c._m){c._m.setIcon(candIcon(c,i));c._m.setZIndexOffset(1000)}
+ if(dowse.shape)dowse.layer.removeLayer(dowse.shape);
+ const rad=extentOf(c)/2;dowse.shape=L.circle([c.lat,c.lon],{radius:Math.max(4,rad),color:'#fff',weight:1.5,dashArray:'4 5',fill:false,interactive:false}).addTo(dowse.layer);
+ renderDowseBar();
+ const span=clamp(extentOf(c)*3,90,1600);const bnd=L.latLng(c.lat,c.lon).toBounds(span);const dh=$('#dock').offsetHeight;
+ let z=map.getBoundsZoom(bnd,false,L.point(20,130+dh));z=Math.min(z,(dowse.M?dowse.M.z:map.getZoom())+2,19);
+ if(first&&z<map.getZoom())z=map.getZoom();
+ const pt=map.project([c.lat,c.lon],z).add([0,(dh-60)/2]);map.setView(map.unproject(pt,z),z,{animate:!first})}
+function renderDowseBar(){const c=dowse.list[dowse.i],M=dowse.M;if(!c)return;const n=dowse.list.length,sc=Math.round(c.ps*100);
+ $('#dowseCtl').innerHTML=`<div class="dw">
+  <div class="dwhead"><img src="${thumb(M,c)}" alt="Close-up of the feature in Relief view"><div><span class="eyebrow">${String(dowse.i+1).padStart(2,'0')} of ${n}${c.ans?` · <span class="ansd ${c.ans}">${c.ans==='yes'?'saved':'passed'}</span>`:''}${c.aiAgree?' · <span class="agree">✦ AI agrees</span>':''}</span><b>${esc(c.sub)}</b><small>${esc(sizeTxt(c))}${hTxt(c)?' · '+esc(hTxt(c)):''}${c.slope>6?` · on a ${Math.round(c.slope)}° slope`:''}</small></div><div class="score" style="--s:${sc}" title="How likely Barrow rates it"><span>${sc}</span></div></div>
+  ${profileSvg(profileOf(M,c))}
+  <div class="dwrow"><button class="btn" id="dwNo">Not a site</button><button class="btn flag" id="dwYes">Possible site</button></div>
+  <div class="dwnav"><button class="btn ghost" id="dwPrev" aria-label="Previous" ${dowse.i?'':'disabled'}>‹</button><button class="btn ghost" id="dwList">All ${n}</button><button class="btn brass" id="dwPanel">✦ Second opinion</button><button class="btn ghost" id="dwNext" aria-label="Next" ${dowse.i<n-1?'':'disabled'}>›</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><span class="hint mono" style="font-size:11px;color:var(--dim)">${LRN.n?`Tuned by your ${LRN.n} answers`:'Your answers teach Barrow'}</span><button class="more" id="dwEnd">End dowse</button></div></div>`;sizeDock()}
+function dowseAnswer(yes){const c=dowse.list[dowse.i];if(!c)return;
+ if(!c.ans)learn(c,yes?1:0);
+ if(yes&&!c.findId)saveCandFind(c);
+ c.ans=yes?'yes':'no';if(c._m)c._m.setIcon(candIcon(c,dowse.i));
+ const nx=dowse.list.findIndex((x,j)=>j>dowse.i&&!x.ans);if(nx>=0)dowseShow(nx);else{renderDowseBar();toast(yes?'Saved. That was the last one':'That was the last one')}}
+function saveCandFind(c){const f={id:Date.now().toString(36),lat:+c.lat.toFixed(6),lon:+c.lon.toFixed(6),type:typeFor(c),conf:c.ai&&c.ai.confidence>=70?2:(c.ps>.7?1:0),note:measureLine(c)+(c.ai?` · Panel: ${c.ai.verdict} (${c.ai.confidence}%)`:''),src:(dowse.M||{src:{name:''}}).src.name,at:Date.now(),z:map.getZoom(),view:'relief',dowse:true,ai:c.ai||null};
+ finds.unshift(f);saveFinds();c.findId=f.id;toast('Saved to Finds');return f}
+function dowseEnd(silent){dowse.on=false;dowse.layer.clearLayers();dowse.shape=null;$('#dowseCtl').hidden=true;$('#dowseCtl').innerHTML='';$('#tune').hidden=false;if(!silent)setTab('explore');sizeDock()}
+function dowseListHtml(){const M=dowse.M;return `<p>${dowse.list.length} candidates, best first by Barrow${LRN.n?' and your answers':''}. Tap one to fly to it.</p><div class="list">${dowse.list.map((c,i)=>`<button class="item citem" data-cand="${i}"><img src="${thumb(M,c)}" alt=""><span><b>${i+1}. ${esc(c.sub)}</b><small>${esc(sizeTxt(c))}${hTxt(c)?' · '+esc(hTxt(c)):''}</small>${c.aiAgree?'<small class="agree">✦ AI agrees</small>':''}${c.ans?`<small class="ansd ${c.ans}">${c.ans==='yes'?'Saved to Finds':'Passed'}</small>`:''}</span><span class="score" style="--s:${Math.round(c.ps*100)}"><span>${Math.round(c.ps*100)}</span></span></button>`).join('')}</div>`}
+
+/* ---------------- Inspector: four views + measurements + Barrow's own read ---------------- */
+async function inspectAt(lat,lon,fromFind){const s=rawSource();if(!s){toast('Inspect needs raw elevation (USA, England, Netherlands, Japan)');return}
+ setNote('Reading the ground…');try{await waitTiles(30000);const M=mosaic(s,viewBox());if(!M){toast('Still loading. Try again in a moment');return}
+  const p=llCell(M,lat,lon),win=Math.round(160/M.g),x0=Math.max(0,Math.round(p.cx-win)),y0=Math.max(0,Math.round(p.cy-win)),x1=Math.min(M.W,Math.round(p.cx+win)),y1=Math.min(M.H,Math.round(p.cy+win));
+  let best=null;if(x1-x0>16&&y1-y0>16){const w=x1-x0,h=y1-y0,d=new Float32Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)d[y*w+x]=M.d[(y0+y)*M.W+x0+x];
+   const res=detect({d,W:w,H:h,g:M.g},{R:15,kinds:['mound','hollow','ring','line'],minD:Math.max(3,M.g*2.5),maxD:400,max:40});
+   for(const c of res.list){c.cx+=x0;c.cy+=y0;const dist=Math.hypot(c.cx-p.cx,c.cy-p.cy)*M.g;const reach=c.kind==='ring'?c.outer/2:c.kind==='line'?Math.max(10,c.minor):Math.max(8,c.D*.6);if(dist<=reach&&(!best||c.s0>best.s0))best=c}}
+  let c=best;if(c){Object.assign(c,cellLL(M,c.cx,c.cy));c.ps=personal(c)}
+  else{let h=null;const cx=Math.round(p.cx),cy=Math.round(p.cy);if(cx>=0&&cy>=0&&cx<M.W&&cy<M.H){const z=M.d[cy*M.W+cx],rr=Math.round(15/M.g);let s2=0,n=0;for(let dy=-rr;dy<=rr;dy+=2)for(let dx=-rr;dx<=rr;dx+=2){const X=cx+dx,Y=cy+dy;if(X<0||Y<0||X>=M.W||Y>=M.H)continue;const v=M.d[Y*M.W+X];if(v===v){s2+=v;n++}}if(z===z&&n)h=z-s2/n}
+   c={kind:'spot',sub:'The spot under the crosshair',cx:p.cx,cy:p.cy,D:30,major:30,minor:30,e:1,ang:0,h,sign:h<0?-1:1,lat,lon,s0:.5}}
+  if(fromFind)c.findId=fromFind;
+  openPanel(c,M)}finally{setNote('')}}
+function contactSheet(M,c){const half=clamp(extentOf(c)*1.6,45,320)/M.g,raw=cropRaw(M,c.cx,c.cy,half),sideM=half*2*M.g,T=320,cv=document.createElement('canvas');cv.width=cv.height=T*2;const g=cv.getContext('2d');
+ const views=[['RELIEF',reliefQ(c)],['LOW SUN FROM NW',{...P,mode:'sun',az:315,alt:18,ex:3}],['LOW SUN FROM NE',{...P,mode:'sun',az:45,alt:18,ex:3}],['SLOPE',{...P,mode:'slope',ex:2}]];
+ g.font='600 12px "IBM Plex Mono", ui-monospace, monospace';
+ views.forEach(([lab,Q],k)=>{const ox=(k%2)*T,oy=(k>>1)*T;g.drawImage(renderView(raw,Q,T),ox,oy);
+  const tw=g.measureText(lab).width;g.fillStyle='rgba(12,15,13,.8)';g.fillRect(ox+8,oy+8,tw+14,22);g.fillStyle='#ecefe8';g.fillText(lab,ox+15,oy+23);
+  const s=T/2;g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2;g.beginPath();[[-16,-7],[7,16]].forEach(([a,b])=>{g.moveTo(ox+s+a,oy+s);g.lineTo(ox+s+b,oy+s);g.moveTo(ox+s,oy+s+a);g.lineTo(ox+s,oy+s+b)});g.stroke()});
+ g.fillStyle='#0c0f0d';g.fillRect(T-1,0,2,2*T);g.fillRect(0,T-1,2*T,2);
+ const nice=[5,10,20,25,50,100,200,250,500].filter(v=>v<=sideM/3).pop()||5,px=nice/sideM*T;g.fillStyle='rgba(12,15,13,.8)';g.fillRect(8,2*T-34,px+70,26);g.fillStyle='#fff';g.fillRect(16,2*T-20,px,4);g.fillText(nice+' m',22+px,2*T-15);
+ return{url:cv.toDataURL('image/jpeg',.86),sideM}}
+function rulesFor(c){const pro=[],con=[],us=c.lon<-50&&c.lat>15;
+ if(c.kind==='mound'){if(c.e<1.5&&c.fill>.72)pro.push('Very round and evenly built up, like a made mound');if(c.ditch)pro.push('A lower ring of ground runs round it, as with a ditched barrow');
+  if(c.D>=7&&c.D<=17&&c.h<.8&&c.slope>3&&us)con.push('Size and setting match a charcoal-burning platform, very common in northeastern US woods (historic, but common)');
+  if(c.pair)con.push('A pit sits right beside it: the classic pair left by a fallen tree');if(c.D<6)con.push('Small: stumps and fallen trees leave bumps this size');if(c.D>60)con.push('Big: could be a natural knoll or glacial drumlin');if(c.e>2.2)con.push('Long and narrow: drumlins, eskers and spoil heaps look like this')}
+ if(c.kind==='hollow'){if(/Square/.test(c.sub))pro.push(us?'Square-sided, like a cellar hole from an old farmhouse':'Square-sided, like a building pit or sunken hut');else con.push('Round pits are often tree throws, sinkholes, small quarries or shell craters');if(c.pair)con.push('A low mound sits right beside it, the mark of a fallen tree');if(c.h>3)con.push('Deep: quarries, gravel pits and sinkholes reach this depth')}
+ if(c.kind==='ring'){pro.push('A closed loop of bank or ditch around lower or flatter ground: nature rarely makes these');if(/Square/.test(c.sub))pro.push('Straight sides and corners point to people');if(c.outer>150)con.push('Very large: natural basins and modern earthworks can loop this far')}
+ if(c.kind==='line'){if(c.e>12)pro.push('Dead straight over a long run');con.push('Drainage ditches, field boundaries, logging roads and old rail beds are straight too: check the satellite blend and old maps')}
+ if(c.kind==='ai'||c.kind==='spot'){if(c.h!=null&&Math.abs(c.h)>.25)pro.push(`The ground here stands out from its surroundings by ${Math.abs(c.h).toFixed(2)} m`)}
+ if(c.h!=null&&Math.abs(c.h)<.12)con.push('Very low relief: it could be noise in the scan');
+ if(c.aiAgree)pro.push('AI eyes picked out the same spot on their own');
+ const lean=pro.length>con.length?['pro','Worth a closer look']:pro.length<con.length?['con','Probably natural or modern']:['','Could go either way'];return{pro,con,lean}}
+let panelC=null,panelM=null,panelImg=null;
+function openPanel(c,M){panelC=c;panelM=M;const cs=contactSheet(M,c);panelImg=cs;const R=rulesFor(c);
+ const facts=[['Shape',c.kind==='spot'?'Spot':c.sub.split(' ')[0]==='Straight'?'Straight':c.sub.split(/[ ,]/)[0]],['Size',c.kind==='spot'?'–':sizeTxt(c).replace(' across','').replace(' long',' long')],['Relief',c.h!=null?`${c.h>=0?'+':'−'}${Math.abs(c.h).toFixed(2)} m`:'–'],['Ditch round',c.kind==='mound'?(c.ditch?'Yes':'No'):'–'],['Ground slope',`${Math.round(c.slope||0)}°`],['Data',`${M.g.toFixed(1)} m cells`]];
+ openSheet(c.sub,`<img class="cs" src="${cs.url}" alt="Four views of the same square of ground: relief, low sun from the northwest, low sun from the northeast, and slope"><div class="cscap"><span>${Math.round(cs.sideM)} m square · north up</span><span>${fmt(c.lat,5)}, ${fmt(c.lon,5)}</span></div>
+ <div class="facts">${facts.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
+ ${c.kind!=='spot'?profileSvg(profileOf(M,c)):''}
+ <h3>Barrow's read <span class="tag free">Free</span></h3><div class="lean ${R.lean[0]}"><i></i>${R.lean[1]}</div>
+ ${R.pro.length?`<ul class="pc p">${R.pro.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${R.con.length?`<ul class="pc c">${R.con.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+ <h3>The panel <span class="tag brass">AI</span></h3><div id="pnOut">${panelIntro(c)}</div>
+ <div class="row" style="margin-top:16px">${c.findId?`<span class="hint">Saved in Finds.</span>`:`<button class="btn flag" id="pnSave">Save as a find</button>`}<a class="btn ghost" href="https://www.google.com/maps/@${c.lat},${c.lon},300m/data=!3m1!1e3" target="_blank" rel="noopener">Satellite ↗</a></div>`,'Inspector')}
+function panelIntro(c){if(c.ai)return panelResult(c.ai);
+ if(!AI.key)return `<p>Three AI models study these four views and argue it out. The Excavator makes the case for people, the Skeptic for nature or modern work, and the Judge weighs both and names the one check that would settle it.</p><button class="btn brass" data-more="ai">Add your OpenRouter key</button>`;
+ return `<p>The Excavator argues for people, the Skeptic for nature or modern work, then the Judge decides and names the one check that would settle it. Each sees these four views and the measurements.</p><button class="btn brass wide" id="pnRun">Convene the panel · about ${money(estRun(3))}</button>`}
+function voice(cls,who,mdl,body){return `<div class="voice ${cls}"><header><span class="who">${who}</span><span class="mdl">${esc(mdl||'')}</span></header>${body}</div>`}
+const waitHtml='<div class="wait"><i></i>Thinking…</div>';
+function argHtml(a){if(!a)return'<p class="err">No answer.</p>';return `<p>${esc(a.case||a.interpretation||a.explanation||'')}</p>${(a.evidence||[]).length?`<ul>${a.evidence.slice(0,4).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`}
+function panelResult(r){return voice('ex','The Excavator',r.mEx,argHtml(r.ex))+voice('sk','The Skeptic',r.mSk,argHtml(r.sk))+voice('jd','The Judge',r.mJd,`<div class="verdict"><b>${esc(r.verdict)}</b><span class="meter"><i style="width:${clamp(+r.confidence||0,0,100)}%"></i></span><span class="mono">${Math.round(+r.confidence||0)}%</span></div><p>${esc(r.summary||'')}</p>${r.check?`<div class="check"><b>Settle it:</b> ${esc(r.check)}</div>`:''}`)+(r.cost?`<p class="hint mono" style="margin-top:8px">This run cost ${money(r.cost)}</p>`:'')}
+function measureForAI(c,M,sideM){const where=`${c.lat.toFixed(1)}, ${c.lon.toFixed(1)}`;
+ return `Feature: ${c.kind==='spot'?'a spot the user picked by hand (no automatic detection)':c.sub+' (found by an automatic detector)'}.
+Size: ${c.kind==='spot'?'unknown':sizeTxt(c)}${c.kind==='mound'||c.kind==='hollow'?`; long axis ${Math.round(c.major)} m, short axis ${Math.round(c.minor)} m`:''}.
+${c.h!=null?`Relief: ${c.h>=0?'stands':'sinks'} about ${Math.abs(c.h).toFixed(2)} m ${c.h>=0?'above':'below'} its surroundings.`:''}
+${c.kind==='mound'?`Lower ring of ground around it: ${c.ditch?'yes':'no'}.`:''}${c.pair?' A pit lies right beside it.':''}
+Ground slope at the spot: ${Math.round(c.slope||0)} degrees.
+Elevation data: ${M.src.org}, ${M.src.res}; cells about ${M.g.toFixed(1)} m.
+Rough location (to about 10 km): ${where} (${M.src.name}).
+Image: four panels of the same ${Math.round(sideM)} m square, north up, feature at the centre tick. Top left: local relief (warm = higher than surroundings, blue = lower). Top right: low sun from the northwest. Bottom left: low sun from the northeast. Bottom right: slope (darker = steeper). Scale bar bottom left.`}
+async function panelRun(){const c=panelC,M=panelM;if(!c||!AI.key)return;const out=$('#pnOut');
+ try{await ensureModels()}catch(e){out.innerHTML=`<p class="err">Couldn't load the AI model list: ${esc(e.message)}</p>`;return}
+ const pk=aiPicks(),ctx=measureForAI(c,M,panelImg.sideM),img={type:'image_url',image_url:{url:panelImg.url}};
+ const mn=id=>(AI.models.find(m=>m.id===id)||{name:id}).name;
+ out.innerHTML=voice('ex','The Excavator',mn(pk.ex),waitHtml)+voice('sk','The Skeptic',mn(pk.sk),waitHtml)+voice('jd','The Judge',mn(pk.jd),'<div class="wait"><i></i>Waiting for both sides…</div>');
+ const EX=`You are a veteran field archaeologist reviewing a bare-earth LiDAR image of a possible site. Make the strongest HONEST case that this is a human-made archaeological or historic feature. Use only what is visible in the four views and the measurements; say what kind of feature and rough period it could be, and point to specific visual evidence (shape, symmetry, ditches, corners, relation to slope). Do not invent facts about the location. Reply with JSON only: {"case":"2-3 sentences","evidence":["short point","..."],"strength":1-5}`;
+ const SK=`You are a geomorphologist and forester who has debunked thousands of LiDAR "discoveries". Make the strongest HONEST case that this feature is natural or modern: tree throws, glacial forms (drumlins, kettles, eskers), sinkholes, stream or erosion forms, animal burrows, historic charcoal hearths, logging roads and skid trails, drainage ditches, quarries, bomb or shell craters, spoil heaps, or scan artefacts (flight-line seams, interpolation under buildings or water). Use only what is visible and the measurements. Reply with JSON only: {"case":"2-3 sentences","evidence":["short point","..."],"strength":1-5}`;
+ const user=t=>[{type:'text',text:t},img];
+ const t0=AI.spent;let ex,sk;
+ const [a,b]=await Promise.allSettled([orCall(pk.ex,[{role:'system',content:EX},{role:'user',content:user(ctx)}]),orCall(pk.sk,[{role:'system',content:SK},{role:'user',content:user(ctx)}])]);
+ ex=a.status==='fulfilled'?a.value.json:null;sk=b.status==='fulfilled'?b.value.json:null;
+ const vs=out.querySelectorAll('.voice');vs[0].outerHTML=voice('ex','The Excavator',mn(pk.ex),a.status==='fulfilled'?argHtml(ex):`<p class="err">${esc(a.reason.message)}</p>`);
+ vs[1].outerHTML=voice('sk','The Skeptic',mn(pk.sk),b.status==='fulfilled'?argHtml(sk):`<p class="err">${esc(b.reason.message)}</p>`);
+ if(!ex&&!sk){out.querySelectorAll('.voice')[2].outerHTML=voice('jd','The Judge',mn(pk.jd),'<p class="err">Neither side answered, so there is nothing to judge. Check your key and credit on openrouter.ai.</p>');return}
+ const JD=`You are the judge on a panel reviewing a possible archaeological site in bare-earth LiDAR. You get the image, the measurements, an archaeologist's case FOR a human-made feature and a skeptic's case AGAINST. Weigh them on the visible evidence, be calibrated (most LiDAR bumps are not sites), and name ONE concrete, practical check the user can do next to settle it (for example: turn the low sun to a given direction, look for a matching ditch, compare old maps from a named era, check the satellite blend for a modern cause, or report it to the state or county heritage office). Reply with JSON only: {"verdict":"Likely archaeological"|"Possibly archaeological"|"Can't tell"|"Probably natural"|"Probably modern","confidence":0-100,"summary":"2 sentences","check":"one sentence","type":one of ${JSON.stringify(TYPES)}}`;
+ try{const r=await orCall(pk.jd,[{role:'system',content:JD},{role:'user',content:user(`${ctx}\n\nCASE FOR (archaeologist): ${JSON.stringify(ex||'no answer')}\n\nCASE AGAINST (skeptic): ${JSON.stringify(sk||'no answer')}`)}],{maxTokens:900});
+  const j=r.json||{};const res={ex,sk,verdict:String(j.verdict||"Can't tell"),confidence:clamp(+j.confidence||0,0,100),summary:String(j.summary||''),check:String(j.check||''),type:TYPES.includes(j.type)?j.type:typeFor(c),mEx:mn(pk.ex),mSk:mn(pk.sk),mJd:mn(pk.jd),cost:AI.spent-t0,at:Date.now()};
+  c.ai=res;out.innerHTML=panelResult(res);
+  if(c.findId){const f=finds.find(x=>x.id===c.findId);if(f){f.ai=res;f.note=(f.note?f.note.replace(/ · Panel: .*$/,'')+' · ':'')+`Panel: ${res.verdict} (${Math.round(res.confidence)}%)`;saveFinds()}}
+  if(dowse.on&&dowse.list.includes(c))renderDowseBar()}
+ catch(e){out.querySelectorAll('.voice')[2].outerHTML=voice('jd','The Judge',mn(pk.jd),`<p class="err">${esc(e.message)}</p>`)}}
+
+/* ---------------- AI eyes: the model looks at the whole view ---------------- */
+async function aiEyes(M,list){await ensureModels();const pk=aiPicks();
+ const raw={d:M.d,W:M.W,H:M.H,B:0,b:{x0:M.x0,x1:M.x0+M.W*M.m,y0:M.y1-M.H*M.m,y1:M.y1,mpp:M.m}};
+ const sc=Math.min(1,1024/Math.max(M.W,M.H)),w=Math.round(M.W*sc),h=Math.round(M.H*sc);
+ const cv0=document.createElement('canvas');cv0.width=M.W;cv0.height=M.H;paint(cv0,raw,{...P,mode:'relief',rad:15,sens:.4,ex:2});
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#8d918c';g.fillRect(0,0,w,h);g.drawImage(cv0,0,0,w,h);
+ g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=1;g.font='600 11px monospace';g.fillStyle='rgba(255,255,255,.85)';
+ for(let k=1;k<10;k++){const x=w*k/10,y=h*k/10;g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.moveTo(0,y);g.lineTo(w,y);g.stroke();g.fillText(String(k*100),x+2,11);g.fillText(String(k*100),2,y-2)}
+ const sys=`You are an expert at spotting archaeological earthworks in LiDAR. The image is a local-relief rendering of bare earth: warm/orange = higher than its surroundings, blue = lower, grey = flat. Faint grid lines are labelled 100 to 900 on each axis (0 at the left and top edges, 1000 at the right and bottom). Find up to 8 places that most look like human-made features (mounds, ring ditches, enclosures, cellar holes, platforms, old roads or banks), especially subtle ones. Skip obvious modern roads, buildings and rivers. Reply with JSON only: {"spots":[{"x":0-1000,"y":0-1000,"what":"2-5 words","why":"one short sentence"}]}`;
+ const r=await orCall(pk.ex,[{role:'system',content:sys},{role:'user',content:[{type:'text',text:`The view is ${Math.round(M.W*M.g)} m wide and ${Math.round(M.H*M.g)} m tall, north up. Data: ${M.src.org}.`},{type:'image_url',image_url:{url:cv.toDataURL('image/jpeg',.85)}}]}],{maxTokens:1200});
+ const spots=(r.json&&Array.isArray(r.json.spots)?r.json.spots:[]).slice(0,8);let agree=0;
+ for(const s of spots){const x=clamp(+s.x,0,1000),y=clamp(+s.y,0,1000);if(!(x===x&&y===y))continue;const cx=x/1000*M.W,cy=y/1000*M.H;
+  let near=null,bd=1e9;for(const c of list){const dd=Math.hypot(c.cx-cx,c.cy-cy)*M.g;if(dd<Math.max(25,extentOf(c)*.7)&&dd<bd){bd=dd;near=c}}
+  if(near){if(!near.aiAgree)agree++;near.aiAgree=true;near.aiWhy=String(s.why||'');continue}
+  const ix=Math.round(cx),iy=Math.round(cy);let hh=null;if(ix>=0&&iy>=0&&ix<M.W&&iy<M.H){const z=M.d[iy*M.W+ix],rr=Math.round(15/M.g);let s2=0,n=0;for(let dy=-rr;dy<=rr;dy+=2)for(let dx=-rr;dx<=rr;dx+=2){const X=ix+dx,Y=iy+dy;if(X<0||Y<0||X>=M.W||Y>=M.H)continue;const v=M.d[Y*M.W+X];if(v===v){s2+=v;n++}}if(z===z&&n)hh=z-s2/n}
+  list.push(Object.assign({kind:'ai',sub:String(s.what||'AI spotted').slice(0,48).replace(/^./,m=>m.toUpperCase()),aiWhy:String(s.why||''),cx,cy,D:20,major:20,minor:20,e:1,ang:0,h:hh,sign:hh!=null&&hh<0?-1:1,fill:0,slope:0,s0:.45},cellLL(M,cx,cy)))}
+ if(spots.length)toast(agree?`AI eyes agreed with Barrow on ${agree} spot${agree>1?'s':''}`:`AI eyes added ${spots.length} spot${spots.length>1?'s':''}`)}
+
+/* ---------------- Describe your hunt ---------------- */
+async function describeHunt(text){text=text.trim();if(!text)return;await ensureModels();const pk=aiPicks();
+ const sys=`You turn a LiDAR hunter's plain words into settings for a feature detector. Reply with JSON only: {"kinds":[any of "mound","hollow","ring","line"],"minD":metres,"maxD":metres,"R":metres,"label":"2-4 word name","tip":"one sentence: which Barrow view (Relief, Low sun, All-round, Slope) and setting shows it best"}. mound = raised round or long bump or platform; hollow = pit, cellar hole, crater, sunken hut; ring = closed circle or rectangle of bank or ditch (ring ditches, enclosures, forts, hillforts); line = straight bank, wall, road, causeway, ditch or holloway. minD/maxD are the feature's width across (or length for lines). R is the neighbourhood size used to judge "higher or lower than surroundings", roughly the feature's width, between 5 and 60.`;
+ const r=await orCall(pk.jd,[{role:'system',content:sys},{role:'user',content:text}],{maxTokens:500});const j=r.json||{};
+ const kinds=(Array.isArray(j.kinds)?j.kinds:[]).filter(k=>['mound','hollow','ring','line'].includes(k));
+ DW.custom={label:String(j.label||'Your description').slice(0,32),kinds:kinds.length?kinds:PRESETS.all.kinds,R:clamp(+j.R||15,5,60),minD:clamp(+j.minD||3,2,500),maxD:clamp(+j.maxD||400,5,5000),tip:String(j.tip||'')};
+ if(DW.custom.maxD<DW.custom.minD)DW.custom.maxD=DW.custom.minD*4;DW.preset='custom';dwSave();$('#shB').innerHTML=dowseHtml();if(DW.custom.tip)toast(DW.custom.tip)}
+
+/* ---------------- OpenRouter (your key, your models) ---------------- */
+const AI={key:store.get('orKey',''),models:null,pick:store.get('aiPick',{}),spent:store.get('aiSpent',0)};
+const money=v=>v<.01?'$'+(v<.0001?'0.0001':v.toFixed(4)):'$'+v.toFixed(2);
+function aiDot(){const d=$('#aiDot');d.classList.toggle('ai',!!AI.key);d.title=AI.key?'AI on (your OpenRouter key)':'AI off: everything else still works'}
+async function ensureModels(force){if(AI.models&&!force)return AI.models;const c=store.get('orModels',null);if(c&&!force&&Date.now()-c.t<864e5&&c.list&&c.list.length){AI.models=c.list;return AI.models}
+ const r=await fetch('https://openrouter.ai/api/v1/models');if(!r.ok)throw new Error('OpenRouter said '+r.status);const j=await r.json();
+ AI.models=(j.data||[]).filter(m=>{const a=m.architecture||{},ins=a.input_modalities||[],outs=a.output_modalities||[];return ins.includes('image')&&outs.includes('text')&&!outs.includes('image')&&!/:batch$/.test(m.id)&&(!m.endpoints||m.endpoints.includes('/api/v1/chat/completions'))&&!(+((m.pricing||{}).request)||0)})
+  .map(m=>({id:m.id,name:(m.name||m.id).replace(/\s*\(.*?\)\s*$/,''),pi:+m.pricing.prompt||0,po:+m.pricing.completion||0,pim:+(m.pricing.image||0),free:/:free$/.test(m.id)||(+m.pricing.prompt===0&&+m.pricing.completion===0),params:m.supported_parameters||[],alias:m.id.startsWith('~')}))
+  .sort((a,b)=>(a.pi+a.po)-(b.pi+b.po));store.set('orModels',{t:Date.now(),list:AI.models});return AI.models}
+const runCost=m=>m?(2600*m.pi+900*m.po+(m.pim||0)):0;
+function estRun(n){if(!AI.models)return .002*n;const p=aiPicks(),ids=n===1?[p.ex]:[p.ex,p.sk,p.jd];return ids.reduce((s,id)=>s+runCost(AI.models.find(m=>m.id===id)),0)}
+function aiPicks(){const ms=AI.models||[],ok=id=>ms.some(m=>m.id===id);const pref=[/google\/gemini.*flash/i,/openai\/gpt.*mini/i,/anthropic\/claude.*haiku/i,/qwen.*(flash|vl)/i,/x-ai\/grok.*fast/i,/mistral/i,/meta/i];
+ const pool=ms.filter(m=>!m.free&&!m.alias&&m.pi>0&&m.pi<=.000002&&m.po<=.00001).map(m=>({m,r:(pref.findIndex(re=>re.test(m.id))+1)||99})).sort((a,b)=>a.r-b.r||runCost(a.m)-runCost(b.m)).map(x=>x.m);
+ const prov=id=>id.replace(/^~/,'').split('/')[0];const ex=ok(AI.pick.ex)?AI.pick.ex:(pool[0]||ms[0]||{}).id;
+ const sk=ok(AI.pick.sk)?AI.pick.sk:((pool.find(m=>prov(m.id)!==prov(ex||''))||pool[1]||pool[0]||{}).id);const jd=ok(AI.pick.jd)?AI.pick.jd:ex;return{ex,sk,jd}}
+function parseJSON(t){if(!t)return null;t=String(t).replace(/```(?:json)?/gi,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){try{return JSON.parse(t.slice(a,b+1).replace(/,\s*([}\]])/g,'$1'))}catch(e2){return null}}}
+async function orCall(model,messages,{maxTokens=900}={}){if(!AI.key)throw new Error('No OpenRouter key');if(!model)throw new Error('No model picked');
+ const m=(AI.models||[]).find(x=>x.id===model),body={model,messages,max_tokens:maxTokens+(m&&m.params.includes('reasoning')?1200:0),usage:{include:true}};
+ if(!m||m.params.includes('response_format'))body.response_format={type:'json_object'};if(m&&m.params.includes('temperature'))body.temperature=.4;if(m&&m.params.includes('reasoning'))body.reasoning={effort:'low',exclude:true};
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),90000);let r;
+ try{r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:ac.signal,headers:{'Authorization':'Bearer '+AI.key,'Content-Type':'application/json','HTTP-Referer':location.origin+location.pathname,'X-Title':'Barrow'},body:JSON.stringify(body)})}
+ catch(e){throw new Error(e.name==='AbortError'?'The model took too long':'Could not reach OpenRouter')}finally{clearTimeout(tm)}
+ const j=await r.json().catch(()=>({}));if(!r.ok||j.error){const msg=(j.error&&j.error.message)||('OpenRouter error '+r.status);throw new Error(r.status===401?'OpenRouter did not accept the key':r.status===402?'Out of OpenRouter credit':msg)}
+ const cost=+(j.usage&&j.usage.cost)||0;if(cost){AI.spent+=cost;store.set('aiSpent',AI.spent)}
+ const txt=((j.choices||[])[0]||{}).message?.content||'';return{txt,json:parseJSON(typeof txt==='string'?txt:JSON.stringify(txt)),cost}}
+function aiHtml(){const opts=sel=>AI.models?AI.models.map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.name)}${m.free?' · free':` · ${money(runCost(m))}`}</option>`).join(''):'';const p=aiPicks();
+ return `<p class="lede">Barrow works fully without AI. A key unlocks three extras: the panel's second opinion, AI eyes while dowsing, and describe-your-hunt.</p>
+ <p>The key stays on this phone and is sent only to openrouter.ai. Each AI request sends the picture of the ground, the measurements and the rough area (to about 10 km), nothing else.</p>
+ <label class="lbl" for="aiKey">OpenRouter key</label><div class="ask"><input class="field mono" id="aiKey" type="password" autocomplete="off" placeholder="${AI.key?'•••••••• saved':'sk-or-…'}"><button class="btn small go" id="aiKeySave">Save</button></div>
+ ${AI.key?`<p class="hint" style="margin-top:8px">A key is saved. <button class="linkbtn" id="aiKeyClear">Remove it</button></p>`:''}
+ <h3>Who sits on the panel</h3>
+ ${AI.models?[['ex','The Excavator','Argues for people. Also runs AI eyes.'],['sk','The Skeptic','Argues for nature or modern work. A different maker than the Excavator thinks differently.'],['jd','The Judge','Weighs both. Also reads your hunt descriptions.']].map(([k,t,h])=>`<label class="lbl" for="pk-${k}">${t}<span class="hint"> · ${h}</span></label><select class="field" id="pk-${k}" data-pick="${k}">${opts(p[k])}</select>`).join('')+`<p class="hint" style="margin-top:8px">Prices are rough, per question. Picture-reading models only, cheapest first.</p>`
+  :`<p>Barrow fetches the current model list from OpenRouter.</p><button class="btn small" id="aiLoad">Load models</button>`}
+ <p class="hint mono" style="margin-top:16px">Spent through Barrow on this phone: ${money(AI.spent)}</p>`}
+
+/* ---------------- More ---------------- */
+function moreHtml(){return `<div class="menu">
+ <button data-more="learn"><b>Learn to read LiDAR</b><small>What mounds, rings and old roads look like, and what fools people</small><em>›</em></button>
+ <button data-more="ai"><b>AI settings</b><small>${AI.key?'Key saved. Pick the models on the panel':'Optional. Add an OpenRouter key for the panel and AI eyes'}</small><em>›</em></button>
+ <button data-more="sources"><b>LiDAR sources</b><small>Where the scans come from, country by country</small><em>›</em></button>
+ <a href="classic.html"><b>Earlier version</b><small>Barrow as it was before December 2026</small><em>↗</em></a></div>
+ <p class="fine">Barrow 2 · December 2026 · Finds, answers and your key stay on this phone.</p>`}
+
+/* ---------------- readout ---------------- */
+function hud(){const c=map.getCenter(),z=map.getZoom(),mpp=40075016.686*Math.cos(c.lat*Math.PI/180)/Math.pow(2,z+8);
+ const nice=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000,10000,20000,50000,100000,200000,500000].filter(v=>v/mpp<=96).pop()||1;
+ $('#scaleBar').style.width=Math.round(nice/mpp)+'px';$('#scaleTxt').textContent=nice>=1000?nice/1000+' km':nice+' m';
+ $('#coord').textContent=`${Math.abs(c.lat).toFixed(5)}°${c.lat>=0?'N':'S'}  ${Math.abs(c.lng).toFixed(5)}°${c.lng>=0?'E':'W'}  z${Math.round(z)}`}
+map.on('move zoom',hud);
+
+/* ---------------- clicks for the new parts ---------------- */
+function click2(t,e){
+ if(t.dataset.dwp){DW.preset=t.dataset.dwp;dwSave();$('#shB').innerHTML=dowseHtml();return true}
+ if(t.id==='dwRun'){dowseRun();return true}
+ if(t.id==='dwAsk'){const v=$('#dwDesc').value;t.disabled=true;t.textContent='…';describeHunt(v).catch(err=>{toast(err.message);t.disabled=false;t.textContent='Set'});return true}
+ if(t.id==='dwForget'){LRN.w=new Array(12).fill(0);LRN.n=0;store.set('learn',LRN);$('#shB').innerHTML=dowseHtml();toast('Barrow forgot your answers');return true}
+ if(t.id==='dwNo'){dowseAnswer(false);return true}if(t.id==='dwYes'){dowseAnswer(true);return true}
+ if(t.id==='dwPrev'){dowseShow(dowse.i-1);return true}if(t.id==='dwNext'){dowseShow(dowse.i+1);return true}
+ if(t.id==='dwList'){openSheet(`${dowse.list.length} things worth a look`,dowseListHtml(),'Dowse');return true}
+ if(t.id==='dwEnd'){dowseEnd();return true}
+ if(t.dataset.cand!=null){closeSheet();dowseShow(+t.dataset.cand);return true}
+ if(t.id==='dwPanel'){const c=dowse.list[dowse.i];if(c)openPanel(c,dowse.M);return true}
+ if(t.id==='pnRun'){t.disabled=true;panelRun();return true}
+ if(t.id==='pnSave'){const c=panelC;if(!c)return true;if(dowse.on&&dowse.list.includes(c)){if(!c.ans)learn(c,1);c.ans='yes';if(c._m)c._m.setIcon(candIcon(c,dowse.list.indexOf(c)))}
+  if(!c.findId){if(!c.sub||c.kind==='spot')c.sub='Possible site';saveCandFind(c)}t.outerHTML='<span class="hint">Saved in Finds.</span>';if(dowse.on)renderDowseBar();return true}
+ if(t.dataset.more){const k=t.dataset.more;if(k==='learn')openSheet('Learn to read LiDAR',learnHtml(),'Guide');else if(k==='sources')openSheet('LiDAR sources',sourcesHtml(),'Data');else if(k==='ai'){openSheet('AI settings',aiHtml(),'Optional');if(AI.key&&!AI.models)ensureModels().then(()=>{if($('#shT').textContent==='AI settings')$('#shB').innerHTML=aiHtml()}).catch(()=>{})}return true}
+ if(t.id==='aiKeySave'){const v=$('#aiKey').value.trim();if(!v){toast('Paste your key first');return true}AI.key=v;store.set('orKey',v);aiDot();toast('Key saved on this phone');ensureModels().then(()=>{$('#shB').innerHTML=aiHtml()}).catch(err=>{$('#shB').innerHTML=aiHtml();toast("Couldn't load models: "+err.message)});$('#shB').innerHTML=aiHtml();return true}
+ if(t.id==='aiKeyClear'){AI.key='';store.set('orKey','');aiDot();$('#shB').innerHTML=aiHtml();toast('Key removed');return true}
+ if(t.id==='aiLoad'){t.disabled=true;ensureModels(true).then(()=>{$('#shB').innerHTML=aiHtml()}).catch(err=>{t.disabled=false;toast("Couldn't load models: "+err.message)});return true}
+ if(t.dataset.inspect){const f=finds.find(x=>x.id===t.dataset.inspect);if(f){closeSheet();map.setView([f.lat,f.lon],Math.max(16,f.z||16));setTimeout(()=>inspectAt(f.lat,f.lon,f.id),400)}return true}
+ return false}
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='dwEyes'){DW.eyes=t.checked;dwSave();return}if(t.dataset&&t.dataset.pick){AI.pick[t.dataset.pick]=t.value;store.set('aiPick',AI.pick)}});
+$('#bInspect').addEventListener('click',()=>{const c=map.getCenter();inspectAt(c.lat,c.lng)});
+
+renderTune();drawFinds();drawDisc();setDisc();updateLayers();setLabels();setSat();aiDot();hud();
+if(!store.get('seen',false)){store.set('seen',true);setTimeout(()=>{setTab('explore');openSheet('Welcome to Barrow',`<p><b>New in Barrow 2:</b> tap <b>Dowse</b> and Barrow hunts the view for you, then learns from your answers. The magnifier opens an inspector with four views of the ground. AI extras are optional, under More.</p><p>Barrow shows the bare earth under forests and fields using the free LiDAR scans governments publish, so you can hunt for mounds, earthworks, old roads and lost farms.</p><p>It opens on Pachaug State Forest in Connecticut, where LiDAR revealed a lost colonial landscape of stone walls and farmsteads under the trees.</p>`+learnHtml())},400)}
+}
+</script>
+</body>
+</html>
