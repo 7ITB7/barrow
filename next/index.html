@@ -683,7 +683,14 @@ function detect(G,opt){
   const area=c.n*g*g,D=2*Math.sqrt(area/Math.PI),bw=c.x1-c.x0+1,bh=c.y1-c.y0+1,fillBox=c.n/(bw*bh),fill=Math.min(1,area/(Math.PI*major*minor/4));
   let kind,sub,outer=0,inner=0;
   const hole=(Math.max(bw,bh)*g>=12&&fillBox<.55)?holeOf(c):null;
-  if(hole&&hole.n*g*g>=area*.35&&hole.n>=8){kind='ring';outer=Math.max(bw,bh)*g;inner=2*Math.sqrt(hole.n*g*g/Math.PI);
+  let arc=null;
+  if(!(hole&&hole.n*g*g>=area*.35&&hole.n>=8)&&Math.max(bw,bh)*g>=12&&c.n>=12){let sr=0,sr2=0,k=0;const bins=new Uint8Array(16);
+   for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.id){const dx=x-mx,dy=y-my,q=Math.hypot(dx,dy);sr+=q;sr2+=q*q;k++;bins[Math.floor((Math.atan2(dy,dx)+Math.PI)/(2*Math.PI)*16)&15]=1}
+   const rb=sr/k,rs=Math.sqrt(Math.max(0,sr2/k-rb*rb)),cov=bins.reduce((a,b)=>a+b,0);
+   if(rb*g>=5&&rs/rb<.24&&cov>=11)arc={rb,rs,cov}}
+  if(arc){kind='ring';outer=2*(arc.rb+1.7*arc.rs)*g;inner=Math.max(2,2*(arc.rb-1.7*arc.rs)*g);if(outer<minD*2||outer>maxD*1.5)continue;
+   sub=c.sign>0?(outer>90?'Large enclosure or hillfort':arc.cov<16?'Ring bank with a gap':'Ring bank or enclosure'):(arc.cov<16?'Ring ditch with a gap':'Ring ditch')}
+  else if(hole&&hole.n*g*g>=area*.35&&hole.n>=8){kind='ring';outer=Math.max(bw,bh)*g;inner=2*Math.sqrt(hole.n*g*g/Math.PI);
    if(outer<minD*2||outer>maxD*1.5)continue;
    sub=c.sign>0?(outer>90?'Large enclosure or hillfort':hole.fill>.82?'Square enclosure':'Ring bank or enclosure'):(hole.fill>.82?'Square ditched enclosure':'Ring ditch')}
   else if(e>=4&&major>=Math.max(30,minD*3)){kind='line';sub=c.sign>0?'Straight bank, wall or causeway':'Straight ditch or sunken road'}
